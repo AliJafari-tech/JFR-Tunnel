@@ -285,7 +285,7 @@ Do not add Windows build support as part of routine work. The script must not at
 5. [x] Implement tunnel inventory and systemd management, including safe config editing and backed-up deletion.
 6. [ ] Implement user-facing update rollback and service-restart guidance.
 7. [x] Add CI checks for formatting, tests, and Linux release builds.
-8. [x] Publish tagged Jafar Tunnel releases and binary assets (v0.2.0–v0.5.3 published; continue for each release).
+8. [x] Publish tagged Jafar Tunnel releases and binary assets (through v0.5.4 published; continue for each release).
 
 Do not mark a feature complete until code and tests exist.
 
