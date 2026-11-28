@@ -15,9 +15,9 @@ paint() {
     local code="$1"
     shift
     if is_color_enabled; then
-        printf '\\033[%sm%s\\033[0m\\n' "$code" "$*"
+        printf '\033[%sm%s\033[0m\n' "$code" "$*"
     else
-        printf '%s\\n' "$*"
+        printf '%s\n' "$*"
     fi
 }
 
@@ -47,10 +47,10 @@ install_rust_toolchain() {
         rustup toolchain install stable --profile minimal
         rustup default stable
     elif command -v curl >/dev/null 2>&1; then
-        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \\
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
             | sh -s -- -y --profile minimal --default-toolchain stable
     elif command -v wget >/dev/null 2>&1; then
-        wget -qO- https://sh.rustup.rs \\
+        wget -qO- https://sh.rustup.rs \
             | sh -s -- -y --profile minimal --default-toolchain stable
     else
         fail "Neither curl nor wget is installed. Install curl/wget, then run this script again."
@@ -125,7 +125,7 @@ main() {
     [[ -x "$binary" ]] || fail "Build command completed, but the expected binary was not found at ${binary}."
 
     success "Build completed successfully."
-    printf '\\nBinary: %s\\n' "$binary"
+    printf '\nBinary: %s\n' "$binary"
 }
 
 main "$@"
