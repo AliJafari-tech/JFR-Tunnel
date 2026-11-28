@@ -36,10 +36,9 @@ impl App {
             };
 
             match item.action {
-                MenuAction::CreateIran => ui::show_placeholder(
-                    "CREATE IRAN",
-                    "Create the Iran-side Backhaul tunnel.",
-                )?,
+                MenuAction::CreateIran => {
+                    ui::show_placeholder("CREATE IRAN", "Create the Iran-side Backhaul tunnel.")?
+                }
                 MenuAction::CreateKharej => ui::show_placeholder(
                     "CREATE KHAREJ",
                     "Create the Kharej-side Backhaul tunnel.",

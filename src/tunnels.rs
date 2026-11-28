@@ -17,8 +17,7 @@ pub struct Tunnel {
 impl Tunnel {
     pub fn new(name: String, role: TunnelRole) -> anyhow::Result<Self> {
         let service_name = crate::systemd::service_name(&name)?;
-        let config_path = PathBuf::from(crate::config::CONFIG_DIR)
-            .join(format!("{name}.toml"));
+        let config_path = PathBuf::from(crate::config::CONFIG_DIR).join(format!("{name}.toml"));
 
         Ok(Self {
             name,

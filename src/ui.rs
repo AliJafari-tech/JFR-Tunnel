@@ -158,7 +158,10 @@ fn draw_rule() {
 }
 
 fn wait_for_enter() -> Result<()> {
-    print!("{}", paint("Press Enter to return to the main menu...", WHITE_BOLD));
+    print!(
+        "{}",
+        paint("Press Enter to return to the main menu...", WHITE_BOLD)
+    );
     io::stdout().flush()?;
 
     let mut input = String::new();
