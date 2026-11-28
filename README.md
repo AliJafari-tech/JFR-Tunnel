@@ -47,6 +47,26 @@ The script does not use `sudo` and does not install OS packages. Run it as your 
 
 Windows is explicitly reported as **in development**; this project is currently focused on Linux.
 
+## Backhaul binary Update
+
+The main-menu **Update** entry now provides a working release manager for the shared Backhaul executable:
+
+- Fetches the latest 30 published releases from the official GitHub Releases API (drafts are excluded).
+- Labels pre-releases and identifies the latest stable release.
+- Lists the available version tags and whether a compatible Linux asset exists for the host.
+- Supports the official Linux asset names for `amd64` and `arm64`.
+- Downloads the selected archive to a temporary directory.
+- Verifies SHA-256 using the GitHub asset digest; for older releases without an API digest, it uses that release's `checksums.txt`. It refuses installation when no trusted SHA-256 value is available.
+- Validates archive size, the `backhaul` archive entry, ELF format, and ELF machine architecture.
+- Installs the verified executable atomically at `/opt/backhaul-manager/bin/backhaul`.
+- Keeps the previous shared binary at `/opt/backhaul-manager/bin/backhaul.previous` and updates the installed version metadata.
+
+Viewing releases does not require root. Installing into `/opt/backhaul-manager` requires root, so launch Backhaul GUI with `sudo` before selecting Update when you intend to install a release.
+
+The updater does **not** modify tunnel TOML files or restart systemd services. Existing processes keep running; newly started services use the newly installed binary. A user-facing manual rollback option is not implemented yet.
+
+This updates the **Backhaul executable**, not the Backhaul GUI application itself.
+
 ## Manual Build
 
 If Rust and Cargo are already installed, run these commands from the repository directory:
@@ -76,5 +96,6 @@ Root is not required just to open the menu. Privileged operations must check per
 - [ ] systemd unit creation and management
 - [ ] Tunnel listing, status, logs, edit, and delete
 - [x] Safe shared-binary replacement with previous-binary backup and version-metadata rollback
+- [ ] User-facing manual rollback from the previous-binary backup
 
 Create Iran, Create Kharej, and Manage Tunnels remain placeholders. The Update entry now lists official Backhaul releases and can install a selected compatible Linux release when run with root permissions.

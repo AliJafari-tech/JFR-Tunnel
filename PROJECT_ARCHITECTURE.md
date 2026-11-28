@@ -137,34 +137,47 @@ Keep presentation, domain logic, GitHub access, filesystem changes, and systemd 
 
 ## 8. GitHub Release Manager
 
-Responsibilities:
-1. Query releases from the official upstream Backhaul repository: https://github.com/Musixal/Backhaul
-2. Display available versions and identify the latest stable release.
-3. Detect supported Linux architecture.
-4. Select only an asset that matches both OS and architecture.
-5. Download to a temporary directory.
-6. Validate archive structure and verify checksum/signature if upstream publishes trusted metadata.
-7. Extract the expected executable.
-8. Atomically replace the single shared binary.
-9. Persist installed version metadata.
-10. Preserve the previous working binary if a download, validation, extraction, or installation step fails.
+The manager uses the official GitHub Releases API for `Musixal/Backhaul` and requests the latest 30 releases. Draft releases are excluded; pre-releases remain visible and are labelled. The UI identifies the latest stable release and displays the installed version, release date, and whether a compatible Linux asset exists.
 
-Do not assume every release has identical asset names. Inspect actual release assets. Handle network/API errors, rate limits, missing assets, and unsupported architectures clearly. Public release metadata should not require a GitHub token.
+Current supported assets are matched by exact name:
+- `backhaul_linux_amd64.tar.gz`
+- `backhaul_linux_arm64.tar.gz`
+
+The downloader accepts only the official GitHub Backhaul release-download URL prefix. Downloads are streamed to a temporary directory with size limits. Integrity verification uses the asset's GitHub API `digest` field when available; older releases fall back to that release's `checksums.txt`. If neither source provides a trusted SHA-256 value, installation is refused.
+
+Before installation, the manager checks:
+- Reported asset size (when supplied by GitHub).
+- SHA-256 digest.
+- Gzip/tar archive validity and size limits.
+- A single regular archive entry named `backhaul`.
+- Linux ELF magic, little-endian format, and CPU machine type.
+
+The verified executable is staged in the destination directory and atomically moved to `/opt/backhaul-manager/bin/backhaul`. The previous executable is preserved at `/opt/backhaul-manager/bin/backhaul.previous`. Version metadata is written atomically; if metadata replacement fails, the binary is rolled back to the previous copy. Installation requires root; release browsing does not.
+
+The updater does not modify TOML files or restart systemd services. Running processes continue using their already-loaded executable; newly started services use the updated shared binary. A user-facing manual rollback action remains future work.
+
+Do not assume every release has identical asset names. Handle API/network errors, rate limits, missing assets, and unsupported architectures clearly. Public release metadata does not require a GitHub token.
+
+Official upstream: https://github.com/Musixal/Backhaul
 
 ## 9. Update semantics
 
-The main-menu **Update** action updates the shared Backhaul executable. It does not update each tunnel separately.
+The main-menu **Update** action updates the shared Backhaul executable, not each tunnel separately and not the Backhaul GUI application.
 
-It must eventually:
-- Show currently installed and available versions.
-- Allow review/selection of the target version according to the UX agreed with the owner.
-- Download and validate before replacing the old executable.
+Implemented:
+- Show installed and available Backhaul versions.
+- Display pre-release and latest-stable labels.
+- Select a release that has a compatible Linux asset.
+- Download and verify the selected archive.
+- Atomically replace the single shared binary.
+- Preserve the previous binary and version metadata on the normal failure path.
 - Keep tunnel TOML files unchanged.
-- Avoid restarting services unless required and explicitly communicated.
-- Report success/failure truthfully.
-- Support rollback or preserve the previous binary if installation fails.
+- Do not restart systemd services.
 
-Updating the Backhaul GUI application itself is a separate concern; do not conflate it with updating the Backhaul upstream binary.
+Still planned:
+- User-facing manual rollback to `backhaul.previous`.
+- Optional configurable release pagination and richer download progress.
+- Clear post-update guidance about restarting selected services when the owner decides that should be offered.
 
 ## 10. Manage Tunnels (planned)
 
@@ -232,40 +245,42 @@ Do not add Windows build support as part of routine work. The script must not at
 
 ## 14. Roadmap
 
-1. Stabilize the classic CLI and menu.
-2. Implement GitHub release listing, compatible asset selection, download, validation, and installation.
-3. Implement Create Iran from the owner's exact workflow specification.
-4. Implement Create Kharej from the owner's exact workflow specification.
-5. Implement tunnel inventory and systemd management.
-6. Implement update/rollback behavior.
-7. Add integration tests and CI builds for supported Linux architectures.
-8. Publish tagged releases and binary assets.
+1. [x] Stabilize the classic CLI and menu.
+2. [x] Implement GitHub release listing, compatible asset selection, download, validation, and shared-binary installation.
+3. [ ] Implement Create Iran from the owner's exact workflow specification.
+4. [ ] Implement Create Kharej from the owner's exact workflow specification.
+5. [ ] Implement tunnel inventory and systemd management.
+6. [ ] Implement user-facing update rollback and service-restart guidance.
+7. [x] Add CI checks for formatting, tests, and Linux release builds.
+8. [ ] Publish tagged Backhaul GUI releases and binary assets.
 
 Do not mark a feature complete until code and tests exist.
 
 ## 15. Current implementation status
 
 Implemented in this repository:
-- Linux-only quick-build script (`./quick-build.sh`) with Rust toolchain bootstrap, tests, and release build.
-- Explicit platform policy: Linux focus; Windows in development and not a focus.
-- Classic numbered terminal menu.
-- Five specified main-menu entries.
+- Linux-only quick-build script with Rust toolchain bootstrap, tests, and optimized release build.
+- Explicit platform policy: Linux is the development focus; Windows is in development and not a focus.
+- Classic numbered terminal menu with the five requested entries.
 - Data-driven menu list and automatic numbering.
 - Standard line input/output for copy/paste compatibility.
 - ANSI presentation with `NO_COLOR` support.
-- Basic Backhaul release data model and architecture asset matching.
-- Basic system architecture/root helpers.
-- Tunnel model and systemd service-name validation.
-- Architecture/handoff documentation and CI workflow.
+- GitHub Releases API integration for the official Backhaul repository (latest 30 published releases).
+- Release selection, stable/pre-release labels, and exact Linux amd64/arm64 asset matching.
+- SHA-256 verification through GitHub asset digests or release `checksums.txt`.
+- Archive size, archive-entry, ELF, and ELF architecture validation.
+- Atomic shared-binary installation, previous-binary backup, and atomic installed-version metadata.
+- Update menu integration; browsing releases does not require root, while installing requires root.
+- CI formatting check, tests, and release build all pass on the current main branch.
 
 Not yet implemented:
-- GitHub release UI, download, archive validation, checksum verification, and binary installation.
-- Create Iran / Create Kharej flows and TOML generation.
+- Create Iran / Create Kharej workflows and TOML generation.
 - systemd unit installation and actual systemctl controls.
 - Tunnel discovery, status, logs, edit, and delete.
-- Update flow.
+- User-facing manual rollback from the previous-binary backup.
+- Published Backhaul GUI release binaries.
 
-The menu entries for these features are currently informative placeholders. Never represent them as operational until implemented and tested.
+The Update action is operational for the shared Backhaul binary. Create Iran, Create Kharej, and Manage Tunnels remain placeholders. Do not represent planned operations as implemented.
 
 ## 16. Instructions for future AI agents
 
