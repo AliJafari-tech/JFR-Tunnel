@@ -33,8 +33,9 @@ impl Repository {
             bail!("Repository cannot be empty");
         }
 
-        let (owner, name): (String, String) =
-            if input.starts_with("https://") || input.starts_with("http://") {
+        let (owner, name): (String, String) = if input.starts_with("https://")
+            || input.starts_with("http://")
+        {
             let normalized = input.trim_end_matches('/');
             let url = reqwest::Url::parse(normalized).context("Invalid GitHub repository URL")?;
 
