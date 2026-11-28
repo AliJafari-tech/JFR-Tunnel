@@ -25,17 +25,45 @@ The main menu is data-driven. To add a future top-level option, add a `MenuItem`
 
 See [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) for the architecture, safety requirements, roadmap, and AI handoff instructions.
 
+## Platform support
+
+- **Linux:** The only active development, testing, and release target. The quick-build script is designed for common Linux distributions and builds for the host architecture.
+- **Windows:** In development. It is not a current supported build target and is not a development focus.
+- **macOS and other operating systems:** Outside the current project scope.
+
 ## Requirements
 
-- Linux
-- Rust stable toolchain (rustc and cargo)
-- Network access for future GitHub Release operations
+- A Linux distribution with Bash.
+- Internet access for the initial Rust toolchain installation (when Rust is missing) and Cargo dependency downloads.
+- `curl` or `wget` only when the script needs to bootstrap Rust. They are not needed when a working Rust toolchain is already installed.
 
-## Build and run
+## Quick Build (Linux)
+
+From the repository directory, run this single command:
 
 ```bash
-cargo fmt --check
-cargo test
+./quick-build.sh
+```
+
+The script detects the Linux architecture, checks for Rust/Cargo, installs the stable Rust toolchain into the current user's home directory through the official Rustup installer if needed, checks formatting when `rustfmt` is available, runs all-target tests, and creates the optimized release binary.
+
+The script does not use `sudo` and does not install OS packages. Run it as your normal user. If Rust is already installed, the existing toolchain is used.
+
+Expected output:
+
+```text
+target/release/backhaul-gui
+```
+
+Windows is explicitly reported as **in development** by the script; this project is currently focused on Linux.
+
+## Manual Build
+
+If Rust and Cargo are already installed:
+
+```bash
+cargo fmt --all -- --check
+cargo test --all-targets
 cargo build --release
 ./target/release/backhaul-gui
 ```

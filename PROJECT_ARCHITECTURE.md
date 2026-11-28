@@ -209,7 +209,19 @@ Add tests for:
 
 Use small wrappers or dependency injection around filesystem, HTTP, and systemctl so tests can run without modifying the host.
 
-## 13. Roadmap
+## 13. Quick build and platform support
+
+The repository-level `quick-build.sh` is the supported one-command build entry point for Linux. It must:
+- Reject non-Linux operating systems with a clear message.
+- Detect and display the host CPU architecture.
+- Reuse an existing Rust/Cargo toolchain when available.
+- If Rust/Cargo is missing, bootstrap the stable toolchain for the current user using the official Rustup installer (no sudo and no OS package-manager assumptions).
+- Run formatting checks when rustfmt is available, run `cargo test --all-targets`, and run `cargo build --release`.
+- Report the final binary path and fail immediately when a required build step fails.
+
+Do not add Windows build support as part of routine work. Windows may be marked “in development” in documentation, but Linux remains the only engineering focus. The script must not attempt Windows compilation or imply Windows is supported.
+
+## 14. Roadmap
 
 1. Stabilize the classic CLI and menu.
 2. Implement GitHub release listing, compatible asset selection, download, validation, and installation.
@@ -222,9 +234,11 @@ Use small wrappers or dependency injection around filesystem, HTTP, and systemct
 
 Do not mark a feature complete until code and tests exist.
 
-## 14. Current implementation status
+## 15. Current implementation status
 
 Implemented in this repository:
+- Linux-only quick-build script (`./quick-build.sh`) with Rust toolchain bootstrap, tests, and release build.
+- Explicit platform policy: Linux focus; Windows in development and not a focus.
 - Classic numbered terminal menu.
 - Five specified main-menu entries.
 - Data-driven menu list and automatic numbering.
@@ -244,7 +258,7 @@ Not yet implemented:
 
 The menu entries for these features are currently informative placeholders. Never represent them as operational until implemented and tested.
 
-## 15. Instructions for future AI agents
+## 16. Instructions for future AI agents
 
 1. Read this document before editing.
 2. Inspect the current repository and current branch; do not assume earlier chat summaries match the code.
