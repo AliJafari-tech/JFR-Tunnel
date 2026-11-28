@@ -141,6 +141,21 @@ pub fn menu_item(number: usize, label: &str, description: &str) {
     );
 }
 
+pub fn prompt_choice(max: usize) -> Result<Option<usize>> {
+    loop {
+        let Some(input) = prompt_line(&format!("Enter your choice [1-{max}]: "))? else {
+            return Ok(None);
+        };
+
+        match input.parse::<usize>() {
+            Ok(value) if (1..=max).contains(&value) => return Ok(Some(value)),
+            _ => error(&format!(
+                "Invalid choice. Enter a number between 1 and {max}."
+            )),
+        }
+    }
+}
+
 pub fn prompt_choice_with_back(max: usize) -> Result<Option<usize>> {
     loop {
         let Some(input) = prompt_line(&format!("Enter your choice (0 to go back) [0]: "))? else {

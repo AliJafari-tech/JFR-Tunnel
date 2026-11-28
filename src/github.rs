@@ -33,7 +33,8 @@ impl Repository {
             bail!("Repository cannot be empty");
         }
 
-        let (owner, name) = if input.starts_with("https://") || input.starts_with("http://") {
+        let (owner, name): (String, String) =
+            if input.starts_with("https://") || input.starts_with("http://") {
             let normalized = input.trim_end_matches('/');
             let url = reqwest::Url::parse(normalized).context("Invalid GitHub repository URL")?;
 
@@ -58,25 +59,22 @@ impl Repository {
                 bail!("Repository URL must contain exactly an owner and repository name");
             }
 
-            (segments[0], segments[1])
+            (segments[0].to_owned(), segments[1].to_owned())
         } else {
             let shorthand = input.strip_prefix("github.com/").unwrap_or(input);
             let segments: Vec<_> = shorthand.split('/').collect();
             if segments.len() != 2 {
                 bail!("Enter repository as OWNER/REPOSITORY or a GitHub repository URL");
             }
-            (segments[0], segments[1])
+            (segments[0].to_owned(), segments[1].to_owned())
         };
 
-        let name = name.strip_suffix(".git").unwrap_or(name);
-        if !valid_repository_component(owner) || !valid_repository_component(name) {
+        let name = name.strip_suffix(".git").unwrap_or(&name).to_owned();
+        if !valid_repository_component(&owner) || !valid_repository_component(&name) {
             bail!("Repository owner or name contains unsupported characters");
         }
 
-        Ok(Self {
-            owner: owner.to_owned(),
-            name: name.to_owned(),
-        })
+        Ok(Self { owner, name })
     }
 
     pub fn full_name(&self) -> String {
