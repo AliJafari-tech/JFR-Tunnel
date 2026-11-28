@@ -472,7 +472,7 @@ fn install_binary_atomically(
 
     let binary_path = Path::new(config::BINARY_PATH);
     let version_path = Path::new(config::VERSION_PATH);
-    let backup_path = binary_dir.join("backhaul.previous");
+    let backup_path = binary_dir.join("jafar-tunnel.previous");
     let had_previous_binary = binary_path.is_file();
 
     let mut staged_binary = NamedTempFile::new_in(binary_dir)

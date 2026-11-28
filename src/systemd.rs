@@ -1,5 +1,11 @@
 use anyhow::{bail, Context, Result};
-use std::process::{Command, Output};
+use std::{
+    fs,
+    io::Write,
+    os::unix::fs::OpenOptionsExt,
+    path::{Path, PathBuf},
+    process::{Command, Output},
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnitStatus {
@@ -34,15 +40,15 @@ pub fn service_name(tunnel_name: &str) -> Result<String> {
         );
     }
 
-    Ok(format!("backhaul-{tunnel_name}.service"))
+    Ok(format!("jafar-tunnel-{tunnel_name}.service"))
 }
 
 pub fn unit_contents(tunnel_name: &str, config_path: &str) -> Result<String> {
     let service = service_name(tunnel_name)?;
     let description = service.trim_end_matches(".service");
     Ok(format!(
-        "[Unit]\nDescription=Backhaul Tunnel - {description}\nWants=network-online.target\nAfter=network-online.target\n\n[Service]\nType=simple\nExecStart={}/backhaul -c {config_path}\nRestart=always\nRestartSec=3\nLimitNOFILE=1048576\n\n[Install]\nWantedBy=multi-user.target\n",
-        crate::config::BIN_DIR
+        "[Unit]\nDescription=Jafar Tunnel - {description}\nWants=network-online.target\nAfter=network-online.target\n\n[Service]\nType=simple\nExecStart={} -c {config_path}\nRestart=always\nRestartSec=3\nLimitNOFILE=1048576\n\n[Install]\nWantedBy=multi-user.target\n",
+        crate::config::BINARY_PATH
     ))
 }
 
@@ -63,6 +69,215 @@ pub fn disable_and_stop_checked(unit: &str) -> Result<()> {
 
 pub fn reload() -> Result<()> {
     run_systemctl(&["daemon-reload"])
+}
+
+#[derive(Debug)]
+struct LegacyUnit {
+    old_path: PathBuf,
+    new_path: PathBuf,
+    contents: String,
+    status: UnitStatus,
+}
+
+pub fn migrate_legacy_installation() -> Result<()> {
+    let old_dir = Path::new(crate::config::LEGACY_INSTALL_DIR);
+    let new_dir = Path::new(crate::config::INSTALL_DIR);
+    if !old_dir.exists() {
+        return Ok(());
+    }
+    if new_dir.exists() {
+        bail!(
+            "Both {} and {} exist; refusing to merge tunnel installations",
+            old_dir.display(),
+            new_dir.display()
+        );
+    }
+    if !crate::system::is_root() {
+        bail!("Migrating the Jafar Tunnel installation requires root permissions");
+    }
+
+    let units = legacy_units()?;
+    let old_binary = old_dir.join("bin/backhaul");
+    let new_binary = new_dir.join("bin/jafar-tunnel");
+    let old_backup = old_dir.join("bin/backhaul.previous");
+    let new_backup = new_dir.join("bin/jafar-tunnel.previous");
+    if (old_binary.exists() && new_binary.exists()) || (old_backup.exists() && new_backup.exists())
+    {
+        bail!("A Jafar Tunnel binary already exists in the legacy installation");
+    }
+
+    let mut moved_directory = false;
+    let migration = (|| -> Result<()> {
+        for unit in &units {
+            if unit.status.active == "active" {
+                operate(unit_name(&unit.old_path)?, ServiceAction::Stop)?;
+            }
+            if unit.status.enabled == "enabled" {
+                operate(unit_name(&unit.old_path)?, ServiceAction::Disable)?;
+            }
+        }
+        fs::rename(old_dir, new_dir).with_context(|| {
+            format!(
+                "Could not move {} to {}",
+                old_dir.display(),
+                new_dir.display()
+            )
+        })?;
+        moved_directory = true;
+
+        if new_dir.join("bin/backhaul").exists() {
+            fs::rename(new_dir.join("bin/backhaul"), &new_binary)?;
+        }
+        if new_dir.join("bin/backhaul.previous").exists() {
+            fs::rename(new_dir.join("bin/backhaul.previous"), &new_backup)?;
+        }
+
+        for unit in &units {
+            write_unit(&unit.new_path, &migrated_unit_contents(&unit.contents))?;
+            fs::remove_file(&unit.old_path)
+                .with_context(|| format!("Could not remove {}", unit.old_path.display()))?;
+        }
+        reload()?;
+        for unit in &units {
+            let name = unit_name(&unit.new_path)?;
+            if unit.status.enabled == "enabled" {
+                operate(name, ServiceAction::Enable)?;
+            }
+            if unit.status.active == "active" {
+                operate(name, ServiceAction::Start)?;
+            }
+        }
+        Ok(())
+    })();
+
+    if let Err(error) = migration {
+        if let Err(rollback_error) = rollback_legacy_migration(
+            old_dir,
+            new_dir,
+            &old_binary,
+            &new_binary,
+            &old_backup,
+            &new_backup,
+            &units,
+            moved_directory,
+        ) {
+            bail!("Migration failed ({error:#}); rollback also failed ({rollback_error:#})");
+        }
+        return Err(error).context("Could not migrate the legacy installation");
+    }
+    Ok(())
+}
+
+fn legacy_units() -> Result<Vec<LegacyUnit>> {
+    let directory = Path::new(crate::config::SYSTEMD_DIR);
+    let mut units = Vec::new();
+    for entry in fs::read_dir(directory)
+        .with_context(|| format!("Could not inspect {}", directory.display()))?
+    {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let old_path = entry.path();
+        let Some(file_name) = old_path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        let Some(tunnel_name) = file_name
+            .strip_prefix("backhaul-")
+            .and_then(|name| name.strip_suffix(".service"))
+        else {
+            continue;
+        };
+        let Ok(new_name) = service_name(tunnel_name) else {
+            continue;
+        };
+        let contents = fs::read_to_string(&old_path)?;
+        if !contents.contains(crate::config::LEGACY_INSTALL_DIR) {
+            continue;
+        }
+        let new_path = directory.join(new_name);
+        if new_path.exists() {
+            bail!("Both legacy and Jafar Tunnel units exist for {tunnel_name}");
+        }
+        units.push(LegacyUnit {
+            status: unit_status(file_name)?,
+            old_path,
+            new_path,
+            contents,
+        });
+    }
+    Ok(units)
+}
+
+fn migrated_unit_contents(contents: &str) -> String {
+    contents
+        .replace(
+            crate::config::LEGACY_INSTALL_DIR,
+            crate::config::INSTALL_DIR,
+        )
+        .replace("Description=Backhaul Tunnel", "Description=Jafar Tunnel")
+        .replace("/backhaul -c ", "/jafar-tunnel -c ")
+}
+
+fn write_unit(path: &Path, contents: &str) -> Result<()> {
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o644)
+        .open(path)
+        .with_context(|| format!("Could not create {}", path.display()))?;
+    file.write_all(contents.as_bytes())?;
+    file.sync_all()?;
+    Ok(())
+}
+
+fn rollback_legacy_migration(
+    old_dir: &Path,
+    new_dir: &Path,
+    old_binary: &Path,
+    new_binary: &Path,
+    old_backup: &Path,
+    new_backup: &Path,
+    units: &[LegacyUnit],
+    moved_directory: bool,
+) -> Result<()> {
+    for unit in units {
+        let new_name = unit_name(&unit.new_path)?;
+        let _ = operate(new_name, ServiceAction::Stop);
+        let _ = operate(new_name, ServiceAction::Disable);
+        let _ = fs::remove_file(&unit.new_path);
+    }
+    if moved_directory {
+        if new_binary.exists() {
+            fs::rename(new_binary, old_binary)?;
+        }
+        if new_backup.exists() {
+            fs::rename(new_backup, old_backup)?;
+        }
+        fs::rename(new_dir, old_dir)?;
+    }
+    for unit in units {
+        if !unit.old_path.exists() {
+            write_unit(&unit.old_path, &unit.contents)?;
+        }
+    }
+    reload()?;
+    for unit in units {
+        let name = unit_name(&unit.old_path)?;
+        if unit.status.enabled == "enabled" {
+            operate(name, ServiceAction::Enable)?;
+        }
+        if unit.status.active == "active" {
+            operate(name, ServiceAction::Start)?;
+        }
+    }
+    Ok(())
+}
+
+fn unit_name(path: &Path) -> Result<&str> {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .context("Invalid systemd unit filename")
 }
 
 pub fn unit_status(unit: &str) -> Result<UnitStatus> {
@@ -149,7 +364,7 @@ mod tests {
     fn builds_expected_service_name() {
         assert_eq!(
             service_name("iran-edge").unwrap(),
-            "backhaul-iran-edge.service"
+            "jafar-tunnel-iran-edge.service"
         );
     }
 
@@ -164,9 +379,18 @@ mod tests {
     #[test]
     fn renders_unit_with_shared_binary_and_tunnel_config() {
         let unit =
-            super::unit_contents("iran-edge", "/opt/backhaul-manager/configs/iran-edge.toml")
-                .unwrap();
-        assert!(unit.contains("ExecStart=/opt/backhaul-manager/bin/backhaul -c /opt/backhaul-manager/configs/iran-edge.toml"));
+            super::unit_contents("iran-edge", "/opt/jafar-tunnel/configs/iran-edge.toml").unwrap();
+        assert!(unit.contains("Description=Jafar Tunnel - jafar-tunnel-iran-edge"));
+        assert!(unit.contains("ExecStart=/opt/jafar-tunnel/bin/jafar-tunnel -c /opt/jafar-tunnel/configs/iran-edge.toml"));
         assert!(unit.contains("Restart=always"));
+    }
+
+    #[test]
+    fn migrates_legacy_unit_contents_to_jafar_tunnel_names() {
+        let legacy = "[Unit]\nDescription=Backhaul Tunnel - iran-edge\n[Service]\nExecStart=/opt/backhaul-manager/bin/backhaul -c /opt/backhaul-manager/configs/iran-edge.toml\n";
+        let migrated = super::migrated_unit_contents(legacy);
+        assert!(migrated.contains("Description=Jafar Tunnel - iran-edge"));
+        assert!(migrated.contains("ExecStart=/opt/jafar-tunnel/bin/jafar-tunnel -c /opt/jafar-tunnel/configs/iran-edge.toml"));
+        assert!(!migrated.contains("backhaul-manager"));
     }
 }

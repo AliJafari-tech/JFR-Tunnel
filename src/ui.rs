@@ -52,7 +52,7 @@ pub fn draw_header() {
         "{}",
         paint(
             &format!(
-                "Jafar Tunnel v{} — currently powered by Backhaul",
+                "Jafar Tunnel v{} — Linux tunnel manager",
                 env!("CARGO_PKG_VERSION")
             ),
             GRAY

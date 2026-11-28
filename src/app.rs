@@ -17,6 +17,42 @@ impl App {
     }
 
     pub fn run(&self) -> Result<()> {
+        if crate::config::legacy_installation_exists() {
+            ui::clear_screen();
+            ui::draw_header();
+            ui::draw_section("MIGRATE TO JAFAR TUNNEL");
+            if !crate::system::is_root() {
+                ui::error("The previous installation must be migrated with root permissions.");
+                ui::info("Exit Jafar Tunnel and run it with sudo, then retry.");
+                ui::wait_for_enter()?;
+                return Ok(());
+            }
+            ui::info(
+                "This will rename the installation, shared core binary, and managed services.",
+            );
+            ui::warning("Existing active tunnels will briefly stop and restart during migration.");
+            let Some(confirmation) = ui::prompt_line("Continue with migration? [y/N]: ")? else {
+                return Ok(());
+            };
+            if !matches!(confirmation.as_str(), "y" | "Y" | "yes" | "YES" | "Yes") {
+                ui::warning(
+                    "Migration cancelled. Existing files and services were left unchanged.",
+                );
+                ui::wait_for_enter()?;
+                return Ok(());
+            }
+            if let Err(error) = crate::systemd::migrate_legacy_installation() {
+                ui::error(&format!("Migration failed: {error:#}"));
+                ui::info(
+                    "The migration attempted to restore the previous files and service states.",
+                );
+                ui::wait_for_enter()?;
+                return Ok(());
+            }
+            ui::success("Installation and managed services were migrated to Jafar Tunnel.");
+            ui::wait_for_enter()?;
+        }
+
         let items = menu::main_menu_items();
 
         loop {

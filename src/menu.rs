@@ -38,7 +38,7 @@ pub fn main_menu_items() -> Vec<MenuItem> {
         },
         MenuItem {
             label: "Update",
-            description: "check and install a Backhaul release",
+            description: "check and install the tunnel core",
             action: MenuAction::Update,
         },
         MenuItem {

@@ -79,7 +79,7 @@ pub fn run() -> Result<()> {
                     && config::installed_repository() == repository.full_name()
                 {
                     ui::success(&format!(
-                        "Backhaul {} is already installed.",
+                        "Tunnel core {} is already installed.",
                         release.tag_name
                     ));
                     println!();
@@ -105,7 +105,7 @@ pub fn run() -> Result<()> {
                 }
 
                 if !system::is_root() {
-                    ui::error("Installing into /opt/backhaul-manager requires root permissions.");
+                    ui::error("Installing into /opt/jafar-tunnel requires root permissions.");
                     ui::info("Exit Jafar Tunnel and run it with sudo to install the release.");
                     println!();
                     ui::wait_for_enter()?;
@@ -121,13 +121,13 @@ pub fn run() -> Result<()> {
                 match github::install_release(&release, &repository, architecture) {
                     Ok(binary_path) => {
                         ui::success(&format!(
-                            "Backhaul {} was installed successfully.",
+                            "Tunnel core {} was installed successfully.",
                             release.tag_name
                         ));
                         println!("Binary: {}", binary_path.display());
 
                         let backup =
-                            std::path::Path::new(config::BIN_DIR).join("backhaul.previous");
+                            std::path::Path::new(config::BIN_DIR).join("jafar-tunnel.previous");
                         if backup.is_file() {
                             println!("Previous binary backup: {}", backup.display());
                         }
@@ -137,7 +137,7 @@ pub fn run() -> Result<()> {
                         );
                     }
                     Err(error) => {
-                        ui::error(&format!("Backhaul installation failed: {error:#}"));
+                        ui::error(&format!("Tunnel core installation failed: {error:#}"));
                     }
                 }
 

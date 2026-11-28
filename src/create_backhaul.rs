@@ -18,7 +18,7 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
     ui::clear_screen();
     ui::draw_header();
     ui::draw_section(&format!(
-        "CREATE {} / BACKHAUL / {}",
+        "CREATE {} / JAFAR TUNNEL CORE / {}",
         side.label(),
         crate::tunnel_menu::transport_name(transport).to_uppercase()
     ));
@@ -30,8 +30,8 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         return Ok(());
     }
     if !Path::new(config::BINARY_PATH).is_file() {
-        ui::error("The shared Backhaul binary is not installed.");
-        ui::info("Use Update to install Backhaul before creating a tunnel.");
+        ui::error("The shared tunnel core is not installed.");
+        ui::info("Use Update to install the tunnel core before creating a tunnel.");
         ui::wait_for_enter()?;
         return Ok(());
     }
@@ -229,7 +229,7 @@ fn prompt_address(role: &str, transport: &str) -> Result<Option<String>> {
         let port_number = port.parse::<u16>()?;
         if server_port_in_use(port_number, transport)? {
             ui::error(&format!(
-                "Port {port} is already used by a local listener or managed Backhaul tunnel."
+                "Port {port} is already used by a local listener or managed tunnel."
             ));
             continue;
         }

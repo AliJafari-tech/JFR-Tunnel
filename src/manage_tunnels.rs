@@ -32,7 +32,7 @@ pub fn run() -> Result<()> {
         };
 
         if tunnels.is_empty() {
-            ui::info("No managed Backhaul tunnel configs were found.");
+            ui::info("No managed tunnel configs were found.");
             ui::info(&format!("Config directory: {}", crate::config::CONFIG_DIR));
             ui::draw_menu_footer();
             ui::prompt_choice_with_back(0)?;

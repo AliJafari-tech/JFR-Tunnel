@@ -2,14 +2,19 @@ use anyhow::{Context, Result};
 use std::{io::Write, os::unix::fs::PermissionsExt, path::Path};
 use tempfile::NamedTempFile;
 
-pub const INSTALL_DIR: &str = "/opt/backhaul-manager";
-pub const BIN_DIR: &str = "/opt/backhaul-manager/bin";
-pub const BINARY_PATH: &str = "/opt/backhaul-manager/bin/backhaul";
-pub const CONFIG_DIR: &str = "/opt/backhaul-manager/configs";
+pub const INSTALL_DIR: &str = "/opt/jafar-tunnel";
+pub const BIN_DIR: &str = "/opt/jafar-tunnel/bin";
+pub const BINARY_PATH: &str = "/opt/jafar-tunnel/bin/jafar-tunnel";
+pub const CONFIG_DIR: &str = "/opt/jafar-tunnel/configs";
 pub const SYSTEMD_DIR: &str = "/etc/systemd/system";
-pub const VERSION_PATH: &str = "/opt/backhaul-manager/version";
-pub const REPOSITORY_PATH: &str = "/opt/backhaul-manager/repository";
+pub const VERSION_PATH: &str = "/opt/jafar-tunnel/version";
+pub const REPOSITORY_PATH: &str = "/opt/jafar-tunnel/repository";
+pub const LEGACY_INSTALL_DIR: &str = "/opt/backhaul-manager";
 pub const DEFAULT_REPOSITORY: &str = "Musixal/Backhaul";
+
+pub fn legacy_installation_exists() -> bool {
+    Path::new(LEGACY_INSTALL_DIR).exists()
+}
 
 pub fn installed_version() -> String {
     std::fs::read_to_string(VERSION_PATH)

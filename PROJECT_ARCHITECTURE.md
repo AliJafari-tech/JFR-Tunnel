@@ -7,9 +7,9 @@ This file is the project source of truth for future contributors and AI coding a
 Build **Jafar Tunnel**, a Rust application that manages multiple tunnels on Linux. The current tunnel core is Backhaul; a future Jafar Tunnel core may replace it. The interface is a classic terminal menu, not a desktop GUI and not a full-screen TUI.
 
 Primary goals:
-- Brand the management application as **Jafar Tunnel**; the current tunnel engine is Backhaul and may be replaced by a Jafar Tunnel core in future work.
+- Brand the application and locally installed shared executable as **Jafar Tunnel**. The current upstream engine is Backhaul and may be replaced by a Jafar Tunnel core in future work.
 - Reliable tunnel lifecycle management through systemd.
-- One shared Backhaul executable for all tunnels.
+- One shared Jafar Tunnel core executable for all tunnels.
 - Independent TOML configuration and systemd service per tunnel.
 - A simple, copy/paste-friendly interface suitable for Konsole and SSH.
 - Safe downloads, updates, configuration writes, and service operations.
@@ -48,18 +48,18 @@ The menu is data-driven. Numbers and the input range are generated from the menu
 
 The behavior, prompts, and TOML fields for Create Iran and Create Kharej must be based on the owner's later specifications. Do not guess missing values, networking topology, or defaults.
 
-## 4. Critical Backhaul deployment invariant
+## 4. Critical shared core deployment invariant
 
-**Exactly one Backhaul executable is shared by every tunnel.**
+**Exactly one tunnel core executable is shared by every tunnel.**
 
-The Jafar Tunnel manager executable is named `jafar-tunnel`. Keep the existing repository slug and `/opt/backhaul-manager` data paths stable for compatibility unless a separately specified migration is implemented.
+The Jafar Tunnel manager and installed shared core executable are named `jafar-tunnel`. The repository slug remains stable. Existing `/opt/backhaul-manager` installations are migrated, with confirmation, to `/opt/jafar-tunnel`; active services briefly stop and restart, and their enabled/active states are restored.
 
 Suggested managed layout:
 
 ```text
-/opt/backhaul-manager/
+/opt/jafar-tunnel/
 ├── bin/
-│   └── backhaul
+│   └── jafar-tunnel
 ├── configs/
 │   ├── <tunnel-name>.toml
 │   └── ...
@@ -75,33 +75,33 @@ Every tunnel has:
 - One independent systemd unit.
 - Optional per-tunnel metadata/log/state if later required.
 
-Never download, copy, or install a separate Backhaul executable for each tunnel.
+Never download, copy, or install a separate core executable for each tunnel.
 
 ## 5. systemd naming and execution
 
 A tunnel called `iran-edge` maps to:
 
-- Config: `/opt/backhaul-manager/configs/iran-edge.toml`
-- Unit: `backhaul-iran-edge.service`
-- Shared executable: `/opt/backhaul-manager/bin/backhaul`
+- Config: `/opt/jafar-tunnel/configs/iran-edge.toml`
+- Unit: `jafar-tunnel-iran-edge.service`
+- Shared executable: `/opt/jafar-tunnel/bin/jafar-tunnel`
 
 Expected execution shape (verify against the exact upstream release before relying on it):
 
 ```text
-/opt/backhaul-manager/bin/backhaul -c /opt/backhaul-manager/configs/iran-edge.toml
+/opt/jafar-tunnel/bin/jafar-tunnel -c /opt/jafar-tunnel/configs/iran-edge.toml
 ```
 
 Suggested unit baseline:
 
 ```ini
 [Unit]
-Description=Backhaul Tunnel - iran-edge
+Description=Jafar Tunnel - jafar-tunnel-iran-edge
 Wants=network-online.target
 After=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/opt/backhaul-manager/bin/backhaul -c /opt/backhaul-manager/configs/iran-edge.toml
+ExecStart=/opt/jafar-tunnel/bin/jafar-tunnel -c /opt/jafar-tunnel/configs/iran-edge.toml
 Restart=always
 RestartSec=3
 
@@ -134,7 +134,7 @@ Create Iran / Create Kharej
                 └── wg-stealth, rudp-fec
 ```
 
-Direct mode and non-Backhaul reverse families are shown as in development; selecting them must not create files or services. Layer 4 leads to a Backhaul configuration wizard. The supported transports are `tcp`, `tcpmux`, `ws`, `wss`, `wsmux`, `wssmux`, and `udp`. Configuration generation targets the current installed release schema (v0.7.2): Iran maps to `[server]`, Kharej maps to `[client]`. The wizard asks for the role-specific address, shared token (empty input generates one), optional server forwarding rules, and existing server TLS certificate/key paths for WSS/WSSMUX. It offers four performance presets that set documented transport-specific tuning values while leaving other fields at Backhaul defaults. After preview and confirmation, it writes the TOML, installs `backhaul-<name>.service`, and enables/starts it. Existing files are not overwritten. Failed activation triggers best-effort disable/stop and removes files created by that attempt. Creation requires root and the shared Backhaul binary. The schema version is intentionally aligned with the updater's current default release; recheck upstream schema if that default changes.
+Direct mode and non-Backhaul reverse families are shown as in development; selecting them must not create files or services. Layer 4 leads to a Backhaul configuration wizard. The supported transports are `tcp`, `tcpmux`, `ws`, `wss`, `wsmux`, `wssmux`, and `udp`. Configuration generation targets the current installed release schema (v0.7.2): Iran maps to `[server]`, Kharej maps to `[client]`. The wizard asks for the role-specific address, shared token (empty input generates one), optional server forwarding rules, and existing server TLS certificate/key paths for WSS/WSSMUX. It offers four performance presets that set documented transport-specific tuning values while leaving other fields at Backhaul defaults. After preview and confirmation, it writes the TOML, installs `jafar-tunnel-<name>.service`, and enables/starts it. Existing files are not overwritten. Failed activation triggers best-effort disable/stop and removes files created by that attempt. Creation requires root and the shared Jafar Tunnel core binary. The schema version is intentionally aligned with the updater's current default release; recheck upstream schema if that default changes.
 
 The Backhaul wizard offers a dual-stack wildcard listener (`[::]`) or a specific server bind address, and asks for the listen port separately. It rejects ports already used by a local listener or another managed server tunnel, then asks again. Client addresses accept IPv4, IPv6, or hostnames. An empty shared-token input generates 256 random bits from the OS and displays the token for copying to the peer. Server forwarding rules are optional. The final creation confirmation defaults to Yes. The performance preset menu offers `eco`, `fast`, `aggressive`, and `ultraspeed`, tuning documented Backhaul fields such as client connection pool/retry/keepalive and server heartbeat/mux concurrency; `ultraspeed` uses more sockets and memory. Back navigation is hierarchical: 0 from a transport/protocol menu returns to the layer chooser; 0 from the layer chooser returns to the mode chooser; 0 from the mode chooser returns to the main menu.
 
@@ -167,7 +167,7 @@ Keep presentation, domain logic, GitHub access, filesystem changes, and systemd 
 
 ## 9. GitHub Release Manager
 
-The manager uses a configurable public GitHub repository. The default is `Musixal/Backhaul`; the selected repository is stored at `/opt/backhaul-manager/repository`. The Change repository action accepts `OWNER/REPOSITORY` or `https://github.com/OWNER/REPOSITORY`, validates that it is a GitHub HTTPS URL or shorthand, checks the repository's published releases, and only saves repositories whose latest stable release contains a compatible Backhaul Linux asset. Saving the system-wide setting requires root.
+The manager uses a configurable public GitHub repository. The default is `Musixal/Backhaul`; the selected repository is stored at `/opt/jafar-tunnel/repository`. The Change repository action accepts `OWNER/REPOSITORY` or `https://github.com/OWNER/REPOSITORY`, validates that it is a GitHub HTTPS URL or shorthand, checks the repository's published releases, and only saves repositories whose latest stable release contains a compatible Backhaul Linux asset. Saving the system-wide setting requires root.
 
 The Update screen displays the installed version, configured repository URL, and latest published stable release. Its options are:
 1. **Update now** — installs the latest stable release with an architecture-compatible asset.
@@ -182,11 +182,11 @@ The downloader accepts only the configured repository's own GitHub release-downl
 
 Before installation, the manager checks reported asset size (when supplied), SHA-256 digest, gzip/tar archive validity and size limits, the regular `backhaul` archive entry, Linux ELF magic, little-endian format, and CPU machine type.
 
-The verified executable is staged in the destination directory and atomically moved to `/opt/backhaul-manager/bin/backhaul`. The previous executable is preserved at `/opt/backhaul-manager/bin/backhaul.previous`. Version metadata records both the installed tag and its source repository, so a repository switch is not mistaken for an already-installed version even when tags match. Metadata is written atomically with root-only write access and read access for regular users; if metadata replacement fails, the binary is rolled back to the previous copy. Installation requires root; release browsing does not.
+The verified executable is staged in the destination directory and atomically moved to `/opt/jafar-tunnel/bin/jafar-tunnel`. The previous executable is preserved at `/opt/jafar-tunnel/bin/jafar-tunnel.previous`. Version metadata records both the installed tag and its source repository, so a repository switch is not mistaken for an already-installed version even when tags match. Metadata is written atomically with root-only write access and read access for regular users; if metadata replacement fails, the binary is rolled back to the previous copy. Installation requires root; release browsing does not.
 
 The updater does not modify TOML files or restart systemd services. Running processes continue using their already-loaded executable; newly started services use the updated shared binary. A user-facing manual rollback action remains future work.
 
-Only public repositories with the expected Backhaul release asset naming convention are supported. Private repository authentication is not implemented.
+Only public repositories with the expected upstream Backhaul release asset naming convention are supported. Private repository authentication is not implemented.
 
 ## 10. Update semantics
 
@@ -208,7 +208,7 @@ Implemented:
 - Do not restart systemd services.
 
 Still planned:
-- User-facing manual rollback to `backhaul.previous`.
+- User-facing manual rollback to `jafar-tunnel.previous`.
 - Optional configurable release pagination and richer download progress.
 - Clear post-update guidance about restarting selected services when the owner decides that should be offered.
 
@@ -223,9 +223,9 @@ Implemented operations:
 - Enable/disable a tunnel at boot.
 - View logs for one tunnel.
 - Edit a TOML file through `SUDO_EDITOR`, `VISUAL`, or `EDITOR` (falling back to `vi`), validate its TOML/schema essentials, create a private backup, atomically save, and restart an active service. Restore the old config if restart fails.
-- Delete a tunnel after typing its exact name. Keep config/unit backups under `/opt/backhaul-manager/data/tunnels/<name>/backups/`, stop and disable only its service, remove its managed config and unit, then reload systemd.
+- Delete a tunnel after typing its exact name. Keep config/unit backups under `/opt/jafar-tunnel/data/tunnels/<name>/backups/`, stop and disable only its service, remove its managed config and unit, then reload systemd.
 
-Deleting a tunnel must never remove the shared Backhaul binary. All operations must be scoped to the selected tunnel.
+Deleting a tunnel must never remove the shared Jafar Tunnel core binary. All operations must be scoped to the selected tunnel.
 
 ## 12. Reliability and security
 
@@ -305,20 +305,20 @@ Implemented in this repository:
 - Archive size, archive-entry, ELF, and ELF architecture validation.
 - Atomic shared-binary installation, previous-binary backup, and atomic installed-version metadata.
 - Update menu matching the reference layout: Installed / Repository / Latest on GitHub, Update now, Change repository, and 0 to go back.
-- System-wide repository setting at `/opt/backhaul-manager/repository`; alternate repositories are validated before saving.
+- System-wide upstream repository setting at `/opt/jafar-tunnel/repository`; alternate repositories are validated before saving.
 - Update menu browsing does not require root, while changing the system-wide repository or installing requires root.
 - CI formatting check, tests, and release build all pass on the current main branch.
 - Versioned release build script writes Linux x86_64/aarch64 binaries and SHA-256 files to `release/v<version>/`, and a source-only snapshot to `versions/v<version>/source/`. Git metadata, build output, and release binaries are excluded from source snapshots. Existing version snapshots are not overwritten.
 - GitHub tag workflow checks the tag against `Cargo.toml`, runs formatting/tests/release build, and publishes a Linux x86_64 binary plus checksum.
 - Manage Tunnels discovers valid managed TOML files, shows role and systemd load/active/enabled states, and supports start/stop/restart/enable/disable plus the latest 50 journal entries.
 - Manage Tunnels supports root-only config editing through `SUDO_EDITOR`, `VISUAL`, or `EDITOR` (falling back to `vi`), validates TOML role/required fields/transports, backs up before atomic replacement, restarts active services, and restores the old config if restart fails.
-- Manage Tunnels requires typing the exact tunnel name to delete; it backs up config and managed unit under `/opt/backhaul-manager/data/tunnels/<name>/backups/`, disables/stops the selected unit, removes only its config/unit, and reloads systemd.
+- Manage Tunnels requires typing the exact tunnel name to delete; it backs up config and managed unit under `/opt/jafar-tunnel/data/tunnels/<name>/backups/`, disables/stops the selected unit, removes only its config/unit, and reloads systemd.
 
 Not yet implemented:
 - Direct tunnel implementation and non-Backhaul reverse tunnel engines.
 - User-facing manual rollback from the previous-binary backup.
 
-The Update action is operational for the shared Backhaul binary. Create Iran and Create Kharej support Backhaul Reverse Layer 4; their Direct and other reverse-family paths remain in development. Manage Tunnels supports inventory, status, controls, logs, validated config editing, and backed-up deletion.
+The Update action is operational for the shared core executable, currently downloaded from upstream Backhaul releases. Create Iran and Create Kharej support Backhaul Reverse Layer 4; their Direct and other reverse-family paths remain in development. Manage Tunnels supports inventory, status, controls, logs, validated config editing, and backed-up deletion.
 
 ## 17. Instructions for future AI agents
 

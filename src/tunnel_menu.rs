@@ -72,7 +72,7 @@ pub const MODE_OPTIONS: &[MenuOption<TunnelMode>] = &[
 pub const REVERSE_LAYER_OPTIONS: &[MenuOption<ReverseLayer>] = &[
     MenuOption {
         label: "Layer 4 (7)",
-        description: "Backhaul reverse port forwarding: tcp, tcpmux, ws, wss, wsmux, wssmux, udp",
+        description: "Reverse port forwarding: tcp, tcpmux, ws, wss, wsmux, wssmux, udp",
         value: ReverseLayer::Layer4,
     },
     MenuOption {
@@ -223,7 +223,7 @@ pub fn protocols_for_layer(layer: ReverseLayer) -> &'static [ProtocolOption] {
 
 pub fn layer_title(layer: ReverseLayer) -> &'static str {
     match layer {
-        ReverseLayer::Layer4 => "BACKHAUL TRANSPORT (LAYER 4)",
+        ReverseLayer::Layer4 => "JAFAR TUNNEL TRANSPORT (LAYER 4)",
         ReverseLayer::Gaming => "GAMING TUNNEL (REVERSE)",
         ReverseLayer::Stealth => "STEALTH TUNNEL (REVERSE)",
         ReverseLayer::L3Kernel => "L3 KERNEL TUNNEL (REVERSE)",
