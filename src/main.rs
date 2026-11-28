@@ -1,9 +1,14 @@
 mod app;
-mod input;
+mod config;
+mod github;
+mod menu;
+mod system;
+mod systemd;
+mod tunnels;
 mod ui;
 
 use anyhow::Result;
 
 fn main() -> Result<()> {
-    app::run()
+    app::App::new().run()
 }

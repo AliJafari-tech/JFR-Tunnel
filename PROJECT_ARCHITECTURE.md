@@ -1,36 +1,41 @@
 # Backhaul GUI — Project Architecture & Handoff
 
-> Source of truth for future contributors and AI coding agents. Read this before changing architecture or implementing a workflow.
+This file is the project source of truth for future contributors and AI coding agents. Read it before implementing features or changing architecture.
 
 ## 1. Product goal
 
-Build **backhaul-gui**, a Rust application for managing multiple Backhaul tunnels on Linux. Despite the name, the first interface is a classic terminal CLI menu, not a graphical desktop app and not a full-screen Ratatui application.
+Build **backhaul-gui**, a Rust application that manages multiple Backhaul tunnels on Linux. Despite the name, the current interface is a classic terminal menu, not a desktop GUI and not a full-screen TUI.
 
-The product should be reliable, predictable, easy to operate over SSH, and easy to extend.
+Primary goals:
+- Reliable tunnel lifecycle management through systemd.
+- One shared Backhaul executable for all tunnels.
+- Independent TOML configuration and systemd service per tunnel.
+- A simple, copy/paste-friendly interface suitable for Konsole and SSH.
+- Safe downloads, updates, configuration writes, and service operations.
+- Modular code that remains easy to extend.
 
-## 2. UX direction
+## 2. UX contract
 
-Use the supplied C-Tunnel terminal screenshot as a visual and interaction reference, not as code to copy.
+The supplied C-Tunnel screenshot is the visual/interaction reference. Take inspiration from its numbered terminal interface; do not copy its implementation or unrelated features.
 
 Expected presentation:
 - Large ASCII logo at the top.
-- Product version and one-line description beneath it.
+- Product name/version or short product description below it.
 - Horizontal separators.
-- Numbered menu choices.
-- Red (or another restrained accent) option numbers.
-- Bold/light option labels and muted descriptions in a second column.
+- Numbered menu entries.
+- Accent-colored numbers, bright/bold labels, muted descriptions in a second column.
 - Prompt similar to `Enter your choice [1-N]:`.
-- Normal terminal input so standard terminal selection and copy/paste work.
-- Clear/redraw the screen between menu pages where useful.
+- Standard line input and output. Do not enter raw mode or the alternate screen.
+- Normal terminal selection and copy/paste must continue to work.
+- Clear/redraw between pages where useful.
 - Consistent success, warning, and error messages.
+- Respect `NO_COLOR`; emit cursor/screen escape sequences only when stdout is a terminal.
 
-Do not turn this into a full-screen keyboard-navigation TUI. Do not introduce Ratatui/Crossterm merely for the main menu. ANSI styling and standard input/output are sufficient.
-
-Respect `NO_COLOR` and avoid relying on terminal-specific escape sequences for correctness.
+Do not turn this into a full-screen Ratatui/Crossterm interface unless the owner explicitly changes the UX requirement.
 
 ## 3. Main menu contract
 
-The current top-level menu must contain these entries, in this order:
+The top-level menu contains these entries, in this order:
 
 1. **Create Iran**
 2. **Create Kharej**
@@ -38,15 +43,15 @@ The current top-level menu must contain these entries, in this order:
 4. **Update**
 5. **Exit**
 
-The menu must be data-driven and extensible. New options may be added later without rewriting rendering or input parsing. Menu numbers must be generated from the current list rather than hard-coded.
+The menu is data-driven. Numbers and the input range are generated from the menu list. Add future menu items above Exit, add their action enum variant, then implement their handler. Do not invent or display placeholder entries for possible future features.
 
-Do not invent or display extra placeholder options. Future entries should be added only when their behavior and label have been specified.
+The behavior, prompts, and TOML fields for Create Iran and Create Kharej must be based on the owner's later specifications. Do not guess missing values, networking topology, or defaults.
 
-## 4. Core Backhaul deployment invariant
+## 4. Critical Backhaul deployment invariant
 
-**One Backhaul executable is shared by every tunnel.**
+**Exactly one Backhaul executable is shared by every tunnel.**
 
-Suggested managed paths:
+Suggested managed layout:
 
 ```text
 /opt/backhaul-manager/
@@ -61,24 +66,29 @@ Suggested managed paths:
 └── version
 ```
 
-Each tunnel has:
-- A unique name.
-- One TOML configuration.
-- One systemd unit.
-- Optional per-tunnel state/log metadata if needed.
+Every tunnel has:
+- A unique validated name.
+- One TOML config file.
+- One independent systemd unit.
+- Optional per-tunnel metadata/log/state if later required.
 
-Never create or download a separate Backhaul binary for each tunnel.
+Never download, copy, or install a separate Backhaul executable for each tunnel.
 
-## 5. systemd naming convention
+## 5. systemd naming and execution
 
 A tunnel called `iran-edge` maps to:
+
 - Config: `/opt/backhaul-manager/configs/iran-edge.toml`
 - Unit: `backhaul-iran-edge.service`
-- ExecStart concept: `/opt/backhaul-manager/bin/backhaul -c /opt/backhaul-manager/configs/iran-edge.toml`
+- Shared executable: `/opt/backhaul-manager/bin/backhaul`
 
-The Backhaul CLI's `-c` config argument must be verified against the exact release being installed before finalizing runtime behavior. The unit should use a stable absolute path, restart policy, and network-online ordering.
+Expected execution shape (verify against the exact upstream release before relying on it):
 
-Suggested unit baseline (review and adapt to the actual Backhaul behavior):
+```text
+/opt/backhaul-manager/bin/backhaul -c /opt/backhaul-manager/configs/iran-edge.toml
+```
+
+Suggested unit baseline:
 
 ```ini
 [Unit]
@@ -96,155 +106,151 @@ RestartSec=3
 WantedBy=multi-user.target
 ```
 
-Validate names before deriving paths or unit names. Do not permit slashes, traversal segments, whitespace, or arbitrary shell fragments in tunnel names.
+Use absolute paths. Validate tunnel names before deriving paths/unit names. Never allow slash, traversal segments, whitespace, or shell metacharacters in a tunnel name. Confirm the upstream process behavior before choosing systemd's service type and restart policy.
 
-## 6. Tunnel roles
+## 6. Tunnel roles and workflows
 
-The product supports two setup flows:
-- **Iran**: the Iran-side setup flow.
-- **Kharej**: the foreign-side setup flow.
+The product has two setup flows:
+- **Create Iran**: configure the Iran-side tunnel.
+- **Create Kharej**: configure the Kharej-side tunnel.
 
-These are product workflows/roles, not separate binaries. Their exact fields, topology, generated TOML, and user prompts must follow the product owner's specifications. Do not guess missing networking values or silently invent defaults.
+These are workflows, not separate executables. Their exact role mapping and TOML configuration values must follow the Backhaul schema and the owner's instructions. Do not infer server/client behavior from the menu labels alone.
 
-The two flows should ultimately generate configurations that conform to the Backhaul schema for the selected release.
+## 7. Target source layout
 
-## 7. Target module architecture
-
-A maintainable target layout:
+The current source is intentionally small. Grow it toward this layout as behavior is implemented:
 
 ```text
 src/
 ├── main.rs          # entry point
-├── app.rs           # menu model, actions, navigation
-├── ui.rs            # logo, separators, colored text, prompt rendering
-├── input.rs         # safe line input and validation
-├── config.rs        # paths, constants, application settings
-├── github.rs        # releases, assets, downloads, checksums
-├── system.rs        # OS/architecture/root checks
-├── systemd.rs       # unit generation and systemctl operations
-├── tunnels.rs       # tunnel model, naming and inventory
-└── workflows/
-    ├── mod.rs
-    ├── create_iran.rs
-    └── create_kharej.rs
+├── app.rs           # application loop and action dispatch
+├── menu.rs          # data-driven menu entries/actions
+├── ui.rs            # logo, separators, styles, terminal rendering
+├── config.rs         # paths and application configuration
+├── github.rs         # release metadata, asset selection, downloads
+├── system.rs         # Linux architecture and privilege checks
+├── systemd.rs        # unit rendering and systemctl operations
+└── tunnels.rs        # tunnel model, naming, discovery/inventory
 ```
 
-The current implementation may be smaller. Keep UI, domain logic, GitHub access, and systemd operations separated as modules grow.
+Keep presentation, domain logic, GitHub access, filesystem changes, and systemd operations separated. Add modules only when there is a concrete implementation need.
 
 ## 8. GitHub Release Manager
 
 Responsibilities:
-1. Query GitHub Releases for the official Backhaul repository.
+1. Query releases from the official upstream Backhaul repository: https://github.com/Musixal/Backhaul
 2. Display available versions and identify the latest stable release.
-3. Detect host OS/CPU architecture.
-4. Select only a matching Linux asset.
-5. Download to a temporary path.
-6. Validate archive structure and checksum/signature when the release provides verifiable metadata.
-7. Extract and atomically replace the single managed binary.
-8. Persist the installed version.
-9. Preserve the previous working binary if download/validation/extraction fails.
+3. Detect supported Linux architecture.
+4. Select only an asset that matches both OS and architecture.
+5. Download to a temporary directory.
+6. Validate archive structure and verify checksum/signature if upstream publishes trusted metadata.
+7. Extract the expected executable.
+8. Atomically replace the single shared binary.
+9. Persist installed version metadata.
+10. Preserve the previous working binary if a download, validation, extraction, or installation step fails.
 
-Do not assume every release has identical asset names. Inspect actual release assets. Handle API/network failures with actionable errors. Consider GitHub API rate limits and optional authentication without requiring a token for public releases.
+Do not assume every release has identical asset names. Inspect actual release assets. Handle network/API errors, rate limits, missing assets, and unsupported architectures clearly. Public release metadata should not require a GitHub token.
 
-Official upstream: https://github.com/Musixal/Backhaul
+## 9. Update semantics
 
-## 9. Update behavior
+The main-menu **Update** action updates the shared Backhaul executable. It does not update each tunnel separately.
 
-The top-level **Update** action is for updating the shared Backhaul executable, not updating each tunnel separately.
+It must eventually:
+- Show currently installed and available versions.
+- Allow review/selection of the target version according to the UX agreed with the owner.
+- Download and validate before replacing the old executable.
+- Keep tunnel TOML files unchanged.
+- Avoid restarting services unless required and explicitly communicated.
+- Report success/failure truthfully.
+- Support rollback or preserve the previous binary if installation fails.
 
-Update must:
-- Show installed and available versions.
-- Let the user review/select the target version (unless a clear latest-only policy is specified later).
-- Download and validate before replacing the current executable.
-- Avoid modifying tunnel TOML files.
-- Avoid recreating or changing tunnel services unless explicitly needed.
-- Report success/failure clearly.
-
-The Backhaul GUI application's own release/update mechanism is separate and must not be conflated with the Backhaul executable update.
+Updating the Backhaul GUI application itself is a separate concern; do not conflate it with updating the Backhaul upstream binary.
 
 ## 10. Manage Tunnels (planned)
 
-The tunnel inventory should be derived from managed TOML files and/or a small metadata manifest, then correlated with systemd state.
+The tunnel inventory should be derived from managed TOML files and correlated with systemd state.
 
-Potential operations, subject to future UX specification:
+Likely operations (the owner will specify exact menu structure):
 - List tunnels.
-- Show service status.
+- Show a tunnel's status.
 - Start, stop, and restart one tunnel.
-- Enable/disable one tunnel at boot.
+- Enable/disable a tunnel at boot.
 - View logs for one tunnel.
-- Edit/validate one TOML file.
-- Delete a tunnel with confirmation.
+- Edit and validate one TOML file.
+- Delete one tunnel after explicit confirmation.
 
-Deletion must be explicit and scoped to the selected tunnel. Never delete the shared Backhaul executable when removing one tunnel.
+Deleting a tunnel must never remove the shared Backhaul binary. All operations must be scoped to the selected tunnel.
 
-Use argument arrays with `std::process::Command`; never build shell commands by concatenating untrusted input.
-
-## 11. Reliability and safety
+## 11. Reliability and security
 
 - Validate all user-controlled names and paths.
-- Use atomic writes for TOML and unit files (write temp file, fsync where appropriate, rename).
+- Use `std::process::Command` with argument arrays; never concatenate untrusted input into shell commands.
+- Use atomic writes for TOML/unit files (temporary file then rename).
+- Back up existing configuration before destructive edits.
 - Do not overwrite an existing tunnel without a clear conflict prompt.
-- Back up existing config before destructive edits.
-- Escape or avoid shell interpolation.
-- Check command exit status and surface useful stderr.
-- Never claim systemd changes succeeded unless systemctl returned success.
-- Check privileges for operations that need them; do not run the entire build process as root.
-- Never log secrets or tokens.
+- Check external command exit status and surface useful errors.
+- Never claim systemd changes succeeded unless systemctl reports success.
+- Check root privileges only for operations that need them; building/running the menu should not require root.
+- Never log tokens or secrets.
 - Treat downloaded archives as untrusted until validated.
-- Keep a clear distinction between preview/dry-run and actual system mutation.
+- Distinguish preview from actual system mutation.
 
 ## 12. Testing strategy
 
 Add tests for:
-- Menu numbering and dispatch.
-- Input parsing and out-of-range values.
-- Tunnel-name validation.
+- Menu ordering, numbering, and action dispatch.
+- Invalid/out-of-range input.
+- Tunnel-name validation and service-name mapping.
 - Config path construction.
-- Unit file generation.
+- systemd unit generation.
 - Release asset/architecture matching.
-- TOML serialization and validation.
-- Error paths for failed external commands.
+- TOML generation/validation.
+- Failed downloads, invalid archives, and failed systemctl calls.
 
-Use small wrappers around filesystem, HTTP, and systemctl boundaries so logic can be tested without modifying the host.
+Use small wrappers or dependency injection around filesystem, HTTP, and systemctl so tests can run without modifying the host.
 
-## 13. Implementation roadmap
+## 13. Roadmap
 
-1. Stabilize the classic CLI shell and menu.
-2. Implement and test GitHub release listing/download/validation.
-3. Implement Create Iran after receiving exact field and behavior specifications.
-4. Implement Create Kharej after receiving exact field and behavior specifications.
+1. Stabilize the classic CLI and menu.
+2. Implement GitHub release listing, compatible asset selection, download, validation, and installation.
+3. Implement Create Iran from the owner's exact workflow specification.
+4. Implement Create Kharej from the owner's exact workflow specification.
 5. Implement tunnel inventory and systemd management.
-6. Implement update workflow and recovery/rollback behavior.
+6. Implement update/rollback behavior.
 7. Add integration tests and CI builds for supported Linux architectures.
 8. Publish tagged releases and binary assets.
 
-Do not skip validation or claim a stage complete before its tests pass.
+Do not mark a feature complete until code and tests exist.
 
 ## 14. Current implementation status
 
-Initial scaffold:
+Implemented in this repository:
 - Classic numbered terminal menu.
-- Extensible menu item/action architecture.
-- ANSI colors and `NO_COLOR` support.
-- Standard input/output for SSH and terminal compatibility.
-- Architecture and handoff documentation.
+- Five specified main-menu entries.
+- Data-driven menu list and automatic numbering.
+- Standard line input/output for copy/paste compatibility.
+- ANSI presentation with `NO_COLOR` support.
+- Basic Backhaul release data model and architecture asset matching.
+- Basic system architecture/root helpers.
+- Tunnel model and systemd service-name validation.
+- Architecture/handoff documentation and CI workflow.
 
-Not implemented yet:
-- GitHub release selection and Backhaul binary installation.
-- Create Iran / Create Kharej workflows.
-- Tunnel inventory and systemd management.
-- Update workflow.
+Not yet implemented:
+- GitHub release UI, download, archive validation, checksum verification, and binary installation.
+- Create Iran / Create Kharej flows and TOML generation.
+- systemd unit installation and actual systemctl controls.
+- Tunnel discovery, status, logs, edit, and delete.
+- Update flow.
 
-Do not represent planned operations as implemented.
+The menu entries for these features are currently informative placeholders. Never represent them as operational until implemented and tested.
 
-## 15. Instructions for the next AI/developer
+## 15. Instructions for future AI agents
 
-Before coding:
-1. Read this entire document.
-2. Inspect the current repository and existing implementation.
-3. Preserve the C-Tunnel-inspired classic numbered CLI interaction.
-4. Keep exactly the five currently specified top-level entries unless the owner asks for more.
-5. Keep the one-shared-binary/many-TOML/many-systemd-units invariant.
-6. Do not invent Create Iran/Create Kharej fields; wait for the owner's explicit specification.
-7. Update this document whenever an architectural decision changes.
-8. Run `cargo fmt`, `cargo test`, and `cargo build --release` when possible; report what was actually run.
+1. Read this document before editing.
+2. Inspect the current repository and current branch; do not assume earlier chat summaries match the code.
+3. Preserve the classic numbered CLI UX and copy/paste behavior.
+4. Keep the five current menu entries and their order unless the owner requests a change.
+5. Preserve the one-shared-binary / many-TOML / many-systemd-units invariant.
+6. Do not invent Create Iran/Create Kharej fields or tunnel topology; obtain the owner's specifications.
+7. Run `cargo fmt --all`, `cargo test --all-targets`, and `cargo build --release` where tooling is available. Report exactly what was run.
+8. Update this document whenever architecture or status changes.

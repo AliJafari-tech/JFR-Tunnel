@@ -1,121 +1,64 @@
 use anyhow::Result;
 
-use crate::{input, ui};
+use crate::{
+    menu::{self, MenuAction},
+    ui,
+};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum MenuAction {
-    CreateIran,
-    CreateKharej,
-    ManageTunnels,
-    Update,
-    Exit,
-}
+pub struct App;
 
-#[derive(Debug, Clone, Copy)]
-struct MenuItem {
-    label: &'static str,
-    description: &'static str,
-    action: MenuAction,
-}
+impl App {
+    pub fn new() -> Self {
+        Self
+    }
 
-// Extend the menu by adding a MenuItem and its matching MenuAction handler.
-// Numbers are generated automatically; do not hard-code menu numbers.
-const MAIN_MENU: &[MenuItem] = &[
-    MenuItem {
-        label: "Create Iran",
-        description: "create a new Iran-side tunnel",
-        action: MenuAction::CreateIran,
-    },
-    MenuItem {
-        label: "Create Kharej",
-        description: "configure the Kharej-side tunnel",
-        action: MenuAction::CreateKharej,
-    },
-    MenuItem {
-        label: "Manage Tunnels",
-        description: "tunnels, status, services and logs",
-        action: MenuAction::ManageTunnels,
-    },
-    MenuItem {
-        label: "Update",
-        description: "check and install Backhaul updates",
-        action: MenuAction::Update,
-    },
-    MenuItem {
-        label: "Exit",
-        description: "exit Backhaul GUI",
-        action: MenuAction::Exit,
-    },
-];
+    pub fn run(&self) -> Result<()> {
+        // Menu definitions live in menu.rs. Numbering and prompt bounds are
+        // generated from the same list, so adding a new item stays localized.
+        let items = menu::main_menu_items();
 
-pub fn run() -> Result<()> {
-    loop {
-        ui::clear_screen();
-        ui::banner();
-        ui::separator();
+        loop {
+            ui::clear_screen();
+            ui::draw_header();
+            ui::draw_main_menu(&items);
 
-        for (index, item) in MAIN_MENU.iter().enumerate() {
-            ui::menu_item(index + 1, item.label, item.description);
-        }
-
-        ui::separator();
-        let choice = input::read_menu_choice(MAIN_MENU.len())?;
-
-        match MAIN_MENU[choice - 1].action {
-            MenuAction::CreateIran => placeholder(
-                "CREATE IRAN",
-                "This workflow will be implemented from the owner's specification.",
-            )?,
-            MenuAction::CreateKharej => placeholder(
-                "CREATE KHAREJ",
-                "This workflow will be implemented from the owner's specification.",
-            )?,
-            MenuAction::ManageTunnels => placeholder(
-                "MANAGE TUNNELS",
-                "Tunnel inventory and systemd controls are not implemented yet.",
-            )?,
-            MenuAction::Update => placeholder(
-                "UPDATE",
-                "GitHub release selection and safe binary replacement are not implemented yet.",
-            )?,
-            MenuAction::Exit => {
-                ui::success("Goodbye!");
+            let Some(selection) = ui::prompt_choice(items.len())? else {
+                ui::show_goodbye();
                 break;
+            };
+
+            if selection == 0 {
+                continue;
+            }
+
+            let Some(item) = items.get(selection - 1) else {
+                continue;
+            };
+
+            match item.action {
+                MenuAction::CreateIran => ui::show_placeholder(
+                    "CREATE IRAN",
+                    "Create the Iran-side Backhaul tunnel.",
+                )?,
+                MenuAction::CreateKharej => ui::show_placeholder(
+                    "CREATE KHAREJ",
+                    "Create the Kharej-side Backhaul tunnel.",
+                )?,
+                MenuAction::ManageTunnels => ui::show_placeholder(
+                    "MANAGE TUNNELS",
+                    "Inspect backhaul-<name>.service instances and their TOML files.",
+                )?,
+                MenuAction::Update => ui::show_placeholder(
+                    "UPDATE BACKHAUL",
+                    "Check GitHub Releases and update the one shared Backhaul executable.",
+                )?,
+                MenuAction::Exit => {
+                    ui::show_goodbye();
+                    break;
+                }
             }
         }
-    }
 
-    Ok(())
-}
-
-fn placeholder(title: &str, message: &str) -> Result<()> {
-    ui::clear_screen();
-    ui::banner();
-    ui::separator();
-    println!();
-    ui::heading(title);
-    println!();
-    ui::info(message);
-    println!();
-    input::wait_for_enter()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn main_menu_has_expected_five_entries() {
-        assert_eq!(MAIN_MENU.len(), 5);
-        assert_eq!(MAIN_MENU[0].action, MenuAction::CreateIran);
-        assert_eq!(MAIN_MENU[1].action, MenuAction::CreateKharej);
-        assert_eq!(MAIN_MENU[2].action, MenuAction::ManageTunnels);
-        assert_eq!(MAIN_MENU[3].action, MenuAction::Update);
-        assert_eq!(MAIN_MENU[4].action, MenuAction::Exit);
-    }
-
-    #[test]
-    fn exit_is_last_menu_entry() {
-        assert_eq!(MAIN_MENU.last().unwrap().action, MenuAction::Exit);
+        Ok(())
     }
 }
