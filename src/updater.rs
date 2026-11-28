@@ -15,7 +15,11 @@ pub fn run() -> Result<()> {
     println!("Detected platform : Linux/{architecture}");
     println!(
         "Binary status     : {}",
-        if binary_installed { "installed" } else { "not installed" }
+        if binary_installed {
+            "installed"
+        } else {
+            "not installed"
+        }
     );
     println!();
 
@@ -46,7 +50,11 @@ pub fn run() -> Result<()> {
     for (index, release) in releases.iter().enumerate() {
         let compatible = github::asset_for_architecture(release, architecture).is_some();
         let latest = latest_stable_index == Some(index);
-        let release_kind = if release.prerelease { " [PRE-RELEASE]" } else { "" };
+        let release_kind = if release.prerelease {
+            " [PRE-RELEASE]"
+        } else {
+            ""
+        };
         let latest_label = if latest { " [LATEST STABLE]" } else { "" };
         let asset_label = if compatible {
             format!("Linux/{architecture}")
@@ -79,7 +87,8 @@ pub fn run() -> Result<()> {
         let Some(input) = ui::prompt_line(&format!(
             "Select a release to install [0-{}]: ",
             releases.len()
-        ))? else {
+        ))?
+        else {
             return Ok(());
         };
 
@@ -115,7 +124,8 @@ pub fn run() -> Result<()> {
     let Some(confirmation) = ui::prompt_line(&format!(
         "Install Backhaul {}? Existing tunnel TOML files will not be changed. [y/N]: ",
         selected_release.tag_name
-    ))? else {
+    ))?
+    else {
         return Ok(());
     };
 

@@ -14,8 +14,7 @@ use tempfile::{NamedTempFile, TempDir};
 use crate::{config, system};
 
 const RELEASES_URL: &str = "https://api.github.com/repos/Musixal/Backhaul/releases?per_page=30";
-const RELEASE_DOWNLOAD_PREFIX: &str =
-    "https://github.com/Musixal/Backhaul/releases/download/";
+const RELEASE_DOWNLOAD_PREFIX: &str = "https://github.com/Musixal/Backhaul/releases/download/";
 const MAX_ARCHIVE_SIZE: u64 = 128 * 1024 * 1024;
 const MAX_BINARY_SIZE: u64 = 96 * 1024 * 1024;
 
@@ -132,8 +131,8 @@ fn validate_sha256(value: &str) -> Result<String> {
 }
 
 fn sha256_file(path: &Path) -> Result<String> {
-    let mut file = File::open(path)
-        .with_context(|| format!("Could not read {}", path.display()))?;
+    let mut file =
+        File::open(path).with_context(|| format!("Could not read {}", path.display()))?;
     let mut hasher = Sha256::new();
     let mut buffer = [0_u8; 64 * 1024];
 
@@ -170,11 +169,7 @@ fn checksum_from_file(contents: &str, asset_name: &str) -> Result<String> {
     bail!("checksums.txt does not contain a SHA-256 entry for {asset_name}")
 }
 
-fn expected_sha256(
-    release: &Release,
-    asset: &ReleaseAsset,
-    temp_dir: &TempDir,
-) -> Result<String> {
+fn expected_sha256(release: &Release, asset: &ReleaseAsset, temp_dir: &TempDir) -> Result<String> {
     if let Some(digest) = asset.digest.as_deref() {
         let (algorithm, value) = digest
             .split_once(':')
@@ -221,14 +216,11 @@ pub fn install_release(release: &Release, architecture: &str) -> Result<PathBuf>
 
     validate_release_asset_url(&asset.browser_download_url)?;
 
-    let temp_dir = tempfile::tempdir().context("Could not create a temporary download directory")?;
+    let temp_dir =
+        tempfile::tempdir().context("Could not create a temporary download directory")?;
     let archive_path = temp_dir.path().join(&asset.name);
 
-    download_to_path(
-        &asset.browser_download_url,
-        &archive_path,
-        MAX_ARCHIVE_SIZE,
-    )?;
+    download_to_path(&asset.browser_download_url, &archive_path, MAX_ARCHIVE_SIZE)?;
 
     if let Some(expected_size) = asset.size {
         let actual_size = fs::metadata(&archive_path)?.len();
@@ -256,8 +248,12 @@ pub fn install_release(release: &Release, architecture: &str) -> Result<PathBuf>
 }
 
 fn extract_backhaul_binary(archive_path: &Path, destination: &Path) -> Result<()> {
-    let compressed = File::open(archive_path)
-        .with_context(|| format!("Could not open downloaded archive {}", archive_path.display()))?;
+    let compressed = File::open(archive_path).with_context(|| {
+        format!(
+            "Could not open downloaded archive {}",
+            archive_path.display()
+        )
+    })?;
     let decoder = GzDecoder::new(compressed);
     let mut archive = Archive::new(decoder);
     let entries = archive
@@ -316,7 +312,7 @@ fn validate_linux_elf(path: &Path, architecture: &str) -> Result<()> {
 
     let machine = u16::from_le_bytes([header[18], header[19]]);
     let expected_machine = match architecture {
-        "amd64" | "x86_64" => 62, // EM_X86_64
+        "amd64" | "x86_64" => 62,   // EM_X86_64
         "arm64" | "aarch64" => 183, // EM_AARCH64
         _ => bail!("Unsupported Linux architecture: {architecture}"),
     };
@@ -349,13 +345,15 @@ fn install_binary_atomically(extracted_binary: &Path, version: &str) -> Result<P
     let mut source = File::open(extracted_binary)?;
     std::io::copy(&mut source, staged_binary.as_file_mut())
         .context("Could not stage the verified Backhaul executable")?;
-    staged_binary.as_file().set_permissions(fs::Permissions::from_mode(0o755))?;
+    staged_binary
+        .as_file()
+        .set_permissions(fs::Permissions::from_mode(0o755))?;
     staged_binary.as_file().sync_all()?;
 
     // Keep one backup of the previous shared binary before replacing it.
     if had_previous_binary {
-        let mut staged_backup = NamedTempFile::new_in(binary_dir)
-            .context("Could not create a backup staging file")?;
+        let mut staged_backup =
+            NamedTempFile::new_in(binary_dir).context("Could not create a backup staging file")?;
         let mut old_binary = File::open(binary_path)?;
         std::io::copy(&mut old_binary, staged_backup.as_file_mut())?;
         staged_backup
@@ -379,15 +377,23 @@ fn install_binary_atomically(extracted_binary: &Path, version: &str) -> Result<P
         .map_err(|error| error.error)
         .context("Could not atomically install the verified Backhaul binary")?;
 
-    if let Err(error) = staged_version.persist(version_path).map_err(|error| error.error) {
+    if let Err(error) = staged_version
+        .persist(version_path)
+        .map_err(|error| error.error)
+    {
         // Keep binary and version metadata consistent if the metadata rename fails.
         let rollback_result = if had_previous_binary {
             let mut rollback = NamedTempFile::new_in(binary_dir)?;
             let mut backup = File::open(&backup_path)?;
             std::io::copy(&mut backup, rollback.as_file_mut())?;
-            rollback.as_file().set_permissions(fs::Permissions::from_mode(0o755))?;
+            rollback
+                .as_file()
+                .set_permissions(fs::Permissions::from_mode(0o755))?;
             rollback.as_file().sync_all()?;
-            rollback.persist(binary_path).map(|_| ()).map_err(|persist_error| persist_error.error)
+            rollback
+                .persist(binary_path)
+                .map(|_| ())
+                .map_err(|persist_error| persist_error.error)
         } else {
             fs::remove_file(binary_path)
         };
@@ -407,7 +413,9 @@ fn install_binary_atomically(extracted_binary: &Path, version: &str) -> Result<P
 
 #[cfg(test)]
 mod tests {
-    use super::{asset_for_architecture, checksum_from_file, validate_sha256, Release, ReleaseAsset};
+    use super::{
+        asset_for_architecture, checksum_from_file, validate_sha256, Release, ReleaseAsset,
+    };
 
     fn sample_release() -> Release {
         Release {
@@ -464,10 +472,7 @@ mod tests {
 
     #[test]
     fn validates_sha256_digest() {
-        assert_eq!(
-            validate_sha256(&"A".repeat(64)).unwrap(),
-            "a".repeat(64)
-        );
+        assert_eq!(validate_sha256(&"A".repeat(64)).unwrap(), "a".repeat(64));
         assert!(validate_sha256("not-a-hash").is_err());
     }
 
