@@ -83,7 +83,8 @@ impl App {
             let Some(layer) = select_option(
                 &format!("CREATE {} / TUNNEL LAYER (REVERSE)", side.label()),
                 REVERSE_LAYER_OPTIONS,
-            )? else {
+            )?
+            else {
                 return Ok(());
             };
 
