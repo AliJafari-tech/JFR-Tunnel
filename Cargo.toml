@@ -1,0 +1,9 @@
+[package]
+name = "backhaul-gui"
+version = "0.1.0"
+edition = "2021"
+description = "Classic terminal manager for Backhaul tunnels"
+license = "MIT"
+
+[dependencies]
+anyhow = "1"
