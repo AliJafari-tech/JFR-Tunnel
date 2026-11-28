@@ -6,6 +6,7 @@ mod system;
 mod systemd;
 mod tunnels;
 mod ui;
+mod updater;
 
 use anyhow::Result;
 

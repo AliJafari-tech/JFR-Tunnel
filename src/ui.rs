@@ -101,28 +101,52 @@ pub fn draw_main_menu(items: &[MenuItem]) {
     println!();
 }
 
-pub fn prompt_choice(max: usize) -> Result<Option<usize>> {
-    print!(
-        "{}",
-        paint(&format!("Enter your choice [1-{max}]: "), WHITE_BOLD)
-    );
+pub fn draw_section(title: &str) {
+    println!("{}", paint(title, WHITE_BOLD));
+    println!();
+    draw_rule();
+    println!();
+}
+
+pub fn info(message: &str) {
+    println!("{}", paint(&format!("[*] {message}"), GRAY));
+}
+
+pub fn success(message: &str) {
+    println!("{}", paint(&format!("[+] {message}"), GREEN));
+}
+
+pub fn warning(message: &str) {
+    println!("{}", paint(&format!("[!] {message}"), YELLOW));
+}
+
+pub fn error(message: &str) {
+    println!("{}", paint(&format!("[-] {message}"), RED));
+}
+
+pub fn prompt_line(prompt: &str) -> Result<Option<String>> {
+    print!("{}", paint(prompt, WHITE_BOLD));
     io::stdout().flush()?;
 
     let mut input = String::new();
     let bytes_read = io::stdin().read_line(&mut input)?;
-
     if bytes_read == 0 {
         return Ok(None);
     }
 
-    match input.trim().parse::<usize>() {
+    Ok(Some(input.trim().to_owned()))
+}
+
+pub fn prompt_choice(max: usize) -> Result<Option<usize>> {
+    let Some(input) = prompt_line(&format!("Enter your choice [1-{max}]: "))? else {
+        return Ok(None);
+    };
+
+    match input.parse::<usize>() {
         Ok(value) if (1..=max).contains(&value) => Ok(Some(value)),
         _ => {
             println!();
-            println!(
-                "{}",
-                paint("Invalid selection. Please enter a listed number.", RED)
-            );
+            error("Invalid selection. Please enter a listed number.");
             wait_for_enter()?;
             Ok(Some(0))
         }
@@ -136,13 +160,7 @@ pub fn show_placeholder(title: &str, description: &str) -> Result<()> {
     println!();
     println!("{}", paint(description, GRAY));
     println!();
-    println!(
-        "{}",
-        paint(
-            "This workflow is reserved for the next implementation stage.",
-            YELLOW
-        )
-    );
+    warning("This workflow is reserved for the next implementation stage.");
     println!();
     draw_rule();
     wait_for_enter()
@@ -153,18 +171,15 @@ pub fn show_goodbye() {
     println!("{}", paint("Backhaul GUI closed. Goodbye!", GREEN));
 }
 
-fn draw_rule() {
-    println!("{}", paint(&"━".repeat(RULE_WIDTH), GRAY));
-}
-
-fn wait_for_enter() -> Result<()> {
-    print!(
-        "{}",
-        paint("Press Enter to return to the main menu...", WHITE_BOLD)
-    );
+pub fn wait_for_enter() -> Result<()> {
+    print!("{}", paint("Press Enter to return to the main menu...", WHITE_BOLD));
     io::stdout().flush()?;
 
     let mut input = String::new();
     let _ = io::stdin().read_line(&mut input)?;
     Ok(())
+}
+
+fn draw_rule() {
+    println!("{}", paint(&"━".repeat(RULE_WIDTH), GRAY));
 }

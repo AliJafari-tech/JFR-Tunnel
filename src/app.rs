@@ -2,7 +2,7 @@ use anyhow::Result;
 
 use crate::{
     menu::{self, MenuAction},
-    ui,
+    ui, updater,
 };
 
 pub struct App;
@@ -13,8 +13,6 @@ impl App {
     }
 
     pub fn run(&self) -> Result<()> {
-        // Menu definitions live in menu.rs. Numbering and prompt bounds are
-        // generated from the same list, so adding a new item stays localized.
         let items = menu::main_menu_items();
 
         loop {
@@ -47,10 +45,7 @@ impl App {
                     "MANAGE TUNNELS",
                     "Inspect backhaul-<name>.service instances and their TOML files.",
                 )?,
-                MenuAction::Update => ui::show_placeholder(
-                    "UPDATE BACKHAUL",
-                    "Check GitHub Releases and update the one shared Backhaul executable.",
-                )?,
+                MenuAction::Update => updater::run()?,
                 MenuAction::Exit => {
                     ui::show_goodbye();
                     break;

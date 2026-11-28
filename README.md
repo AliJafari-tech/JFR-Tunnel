@@ -70,11 +70,11 @@ Root is not required just to open the menu. Privileged operations must check per
 - [x] Architecture and handoff documentation
 - [x] CI workflow for formatting, tests, and release build
 - [x] Linux Quick Build script with remote `curl | bash` support
-- [ ] GitHub Release selection, asset validation, download, and binary installation
+- [x] GitHub Release listing, version selection, Linux architecture matching, SHA-256/ELF validation, and atomic shared-binary installation
 - [ ] Create Iran workflow and TOML generation
 - [ ] Create Kharej workflow and TOML generation
 - [ ] systemd unit creation and management
 - [ ] Tunnel listing, status, logs, edit, and delete
-- [ ] Safe update/rollback workflow for the shared Backhaul binary
+- [x] Safe shared-binary replacement with previous-binary backup and version-metadata rollback
 
-The feature menu entries are currently placeholders. Their exact interaction and configuration fields will be implemented from the owner's specifications rather than guessed.
+Create Iran, Create Kharej, and Manage Tunnels remain placeholders. The Update entry now lists official Backhaul releases and can install a selected compatible Linux release when run with root permissions.
