@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use std::{
-    fs::File,
+    fs::{self, File},
     io::{Read, Write},
     net::IpAddr,
     os::unix::fs::PermissionsExt,
@@ -51,7 +51,7 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         return Ok(());
     }
 
-    let Some(address) = prompt_address(role)? else {
+    let Some(address) = prompt_address(role, crate::tunnel_menu::transport_name(transport))? else {
         return Ok(());
     };
 
@@ -146,11 +146,11 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
     ui::info(&format!("Config: {}", config_path.display()));
     ui::info(&format!("Service: {unit_name}"));
     let Some(confirm) =
-        ui::prompt_line("Create config and enable/start this service now? [y/N]: ")?
+        ui::prompt_line("Create config and enable/start this service now? [Y/n]: ")?
     else {
         return Ok(());
     };
-    if !matches!(confirm.as_str(), "y" | "Y" | "yes" | "YES" | "Yes") {
+    if !confirm.is_empty() && !matches!(confirm.as_str(), "y" | "Y" | "yes" | "YES" | "Yes") {
         ui::warning("Tunnel creation cancelled; no files were written.");
         ui::wait_for_enter()?;
         return Ok(());
@@ -185,7 +185,7 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
     Ok(())
 }
 
-fn prompt_address(role: &str) -> Result<Option<String>> {
+fn prompt_address(role: &str, transport: &str) -> Result<Option<String>> {
     if role != "server" {
         loop {
             let Some(address) = ui::prompt_line("Iran server address (host:port): ")? else {
@@ -222,15 +222,23 @@ fn prompt_address(role: &str) -> Result<Option<String>> {
         let Some(port) = ui::prompt_line("Listen port (1-65535): ")? else {
             return Ok(None);
         };
-        if valid_port(&port) {
-            let host = if host.contains(':') {
-                format!("[{host}]")
-            } else {
-                host
-            };
-            return Ok(Some(format!("{host}:{port}")));
+        if !valid_port(&port) {
+            ui::error("Enter a port from 1 to 65535.");
+            continue;
         }
-        ui::error("Enter a port from 1 to 65535.");
+        let port_number = port.parse::<u16>()?;
+        if server_port_in_use(port_number, transport)? {
+            ui::error(&format!(
+                "Port {port} is already used by a local listener or managed Backhaul tunnel."
+            ));
+            continue;
+        }
+        let host = if host.contains(':') {
+            format!("[{host}]")
+        } else {
+            host
+        };
+        return Ok(Some(format!("{host}:{port}")));
     }
 }
 
@@ -333,6 +341,83 @@ fn valid_host(host: &str) -> bool {
 
 fn valid_port(port: &str) -> bool {
     port.parse::<u16>().is_ok_and(|port| port > 0)
+}
+
+fn server_port_in_use(port: u16, transport: &str) -> Result<bool> {
+    let config_dir = Path::new(config::CONFIG_DIR);
+    let entries = match fs::read_dir(config_dir) {
+        Ok(entries) => Some(entries),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error).context("Could not inspect managed tunnel configs"),
+    };
+    if let Some(entries) = entries {
+        for entry in entries {
+            let entry = entry?;
+            let path = entry.path();
+            if !entry.file_type()?.is_file()
+                || path.extension().is_none_or(|extension| extension != "toml")
+            {
+                continue;
+            }
+            let contents = fs::read_to_string(&path)
+                .with_context(|| format!("Could not inspect tunnel config {}", path.display()))?;
+            let Ok(value) = contents.parse::<toml::Value>() else {
+                continue;
+            };
+            let Some(server) = value.get("server") else {
+                continue;
+            };
+            let same_protocol = server
+                .get("transport")
+                .and_then(toml::Value::as_str)
+                .is_some_and(|existing| (existing == "udp") == (transport == "udp"));
+            let same_port = server
+                .get("bind_addr")
+                .and_then(toml::Value::as_str)
+                .and_then(address_port)
+                == Some(port);
+            if same_protocol && same_port {
+                return Ok(true);
+            }
+        }
+    }
+
+    let files = if transport == "udp" {
+        ["/proc/net/udp", "/proc/net/udp6"]
+    } else {
+        ["/proc/net/tcp", "/proc/net/tcp6"]
+    };
+    for path in files {
+        match fs::read_to_string(path) {
+            Ok(contents) if proc_table_uses_port(&contents, port, transport == "udp") => {
+                return Ok(true)
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error).context(format!("Could not inspect {path}")),
+        }
+    }
+    Ok(false)
+}
+
+fn address_port(address: &str) -> Option<u16> {
+    let (_, port) = address.rsplit_once(':')?;
+    port.parse().ok()
+}
+
+fn proc_table_uses_port(contents: &str, port: u16, udp: bool) -> bool {
+    contents.lines().skip(1).any(|line| {
+        let mut fields = line.split_whitespace();
+        let (Some(_), Some(local_address), Some(_), Some(state)) =
+            (fields.next(), fields.next(), fields.next(), fields.next())
+        else {
+            return false;
+        };
+        let Some((_, hex_port)) = local_address.rsplit_once(':') else {
+            return false;
+        };
+        u16::from_str_radix(hex_port, 16) == Ok(port) && (udp || state == "0A")
+    })
 }
 
 fn generate_token() -> Result<String> {
@@ -514,5 +599,17 @@ mod tests {
         assert!(client.contains("retry_interval = 1"));
         assert!(client.contains("nodelay = true"));
         assert!(client.parse::<toml::Value>().is_ok());
+    }
+
+    #[test]
+    fn checks_listening_tcp_and_bound_udp_ports_from_proc_tables() {
+        let tcp = "sl local_address rem_address st\n  0: 00000000:0F1E 00000000:0000 0A\n";
+        let tcp_connection =
+            "sl local_address rem_address st\n  0: 00000000:0F1E 00000000:0000 01\n";
+        let udp = "sl local_address rem_address st\n  0: 00000000:0F1E 00000000:0000 07\n";
+        assert!(super::proc_table_uses_port(tcp, 3870, false));
+        assert!(!super::proc_table_uses_port(tcp_connection, 3870, false));
+        assert!(super::proc_table_uses_port(udp, 3870, true));
+        assert_eq!(super::address_port("[::]:3870"), Some(3870));
     }
 }
