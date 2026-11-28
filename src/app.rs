@@ -60,7 +60,8 @@ impl App {
             let Some(mode) = select_option(
                 &format!("CREATE {} / TUNNEL MODE", side.label()),
                 MODE_OPTIONS,
-            )? else {
+            )?
+            else {
                 return Ok(());
             };
 
@@ -100,9 +101,14 @@ impl App {
     fn create_backhaul_transport(&self, side: TunnelSide) -> Result<()> {
         loop {
             let Some(transport) = select_option(
-                &format!("CREATE {} / {}", side.label(), layer_title(ReverseLayer::Layer4)),
+                &format!(
+                    "CREATE {} / {}",
+                    side.label(),
+                    layer_title(ReverseLayer::Layer4)
+                ),
                 BACKHAUL_TRANSPORT_OPTIONS,
-            )? else {
+            )?
+            else {
                 return Ok(());
             };
 
@@ -134,7 +140,8 @@ impl App {
             let Some(index) = select_protocol_option(
                 &format!("CREATE {} / {}", side.label(), layer_title(layer)),
                 options,
-            )? else {
+            )?
+            else {
                 return Ok(());
             };
 
@@ -152,10 +159,7 @@ impl App {
     }
 }
 
-fn select_option<T: Copy>(
-    title: &str,
-    options: &'static [MenuOption<T>],
-) -> Result<Option<T>> {
+fn select_option<T: Copy>(title: &str, options: &'static [MenuOption<T>]) -> Result<Option<T>> {
     ui::clear_screen();
     ui::draw_header();
     ui::draw_section(title);
@@ -200,4 +204,3 @@ fn select_protocol_option(
 
     Ok(Some(choice - 1))
 }
-

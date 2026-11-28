@@ -4,8 +4,8 @@ mod github;
 mod menu;
 mod system;
 mod systemd;
-mod tunnels;
 mod tunnel_menu;
+mod tunnels;
 mod ui;
 mod updater;
 

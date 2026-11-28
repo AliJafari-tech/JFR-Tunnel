@@ -77,22 +77,22 @@ pub const REVERSE_LAYER_OPTIONS: &[MenuOption<ReverseLayer>] = &[
     },
     MenuOption {
         label: "Gaming (5)",
-        description: "dedicated low-ping reverse gaming tunnel families",
+        description: "dedicated low-ping reverse gaming tunnels (Kharej dials Iran): game-udp, game-fec, game-dub, game-dtls, game-kcp",
         value: ReverseLayer::Gaming,
     },
     MenuOption {
         label: "Stealth (4)",
-        description: "reverse anti-DPI L3 tunnel families",
+        description: "reverse anti-DPI L3 tunnels (Kharej dials Iran): stealth-tcp, stealth-ws, faketcp, icmp",
         value: ReverseLayer::Stealth,
     },
     MenuOption {
         label: "L3 Kernel (5)",
-        description: "kernel/network-layer tunnel families",
+        description: "frp+ multi-stream TLS-shaped TCP carrier: xgre, xgre-ip, 6to4, ipip, gre",
         value: ReverseLayer::L3Kernel,
     },
     MenuOption {
         label: "UDP-Crypt (2)",
-        description: "encrypted UDP reverse tunnel families",
+        description: "Kharej dials UDP to Iran: wg-stealth, rudp-fec (no TCP-in-TCP)",
         value: ReverseLayer::UdpCrypt,
     },
 ];
@@ -136,31 +136,79 @@ pub const BACKHAUL_TRANSPORT_OPTIONS: &[MenuOption<BackhaulTransport>] = &[
 ];
 
 pub const GAMING_OPTIONS: &[ProtocolOption] = &[
-    ProtocolOption { label: "game-udp", description: "low-latency UDP gaming tunnel" },
-    ProtocolOption { label: "game-fec", description: "gaming tunnel with forward-error correction" },
-    ProtocolOption { label: "game-dub", description: "dedicated gaming transport" },
-    ProtocolOption { label: "game-dtls", description: "DTLS-based gaming transport" },
-    ProtocolOption { label: "game-kcp", description: "KCP-based gaming transport" },
+    ProtocolOption {
+        label: "game-udp",
+        description: "low-latency UDP gaming tunnel",
+    },
+    ProtocolOption {
+        label: "game-fec",
+        description: "gaming tunnel with forward-error correction",
+    },
+    ProtocolOption {
+        label: "game-dub",
+        description: "dedicated gaming transport",
+    },
+    ProtocolOption {
+        label: "game-dtls",
+        description: "DTLS-based gaming transport",
+    },
+    ProtocolOption {
+        label: "game-kcp",
+        description: "KCP-based gaming transport",
+    },
 ];
 
 pub const STEALTH_OPTIONS: &[ProtocolOption] = &[
-    ProtocolOption { label: "stealth-tcp", description: "stealth TCP tunnel" },
-    ProtocolOption { label: "stealth-ws", description: "stealth WebSocket tunnel" },
-    ProtocolOption { label: "faketcp", description: "FakeTCP tunnel" },
-    ProtocolOption { label: "icmp", description: "ICMP tunnel" },
+    ProtocolOption {
+        label: "stealth-tcp",
+        description: "stealth TCP tunnel",
+    },
+    ProtocolOption {
+        label: "stealth-ws",
+        description: "stealth WebSocket tunnel",
+    },
+    ProtocolOption {
+        label: "faketcp",
+        description: "FakeTCP tunnel",
+    },
+    ProtocolOption {
+        label: "icmp",
+        description: "ICMP tunnel",
+    },
 ];
 
 pub const L3_KERNEL_OPTIONS: &[ProtocolOption] = &[
-    ProtocolOption { label: "xgre", description: "GRE-based L3 tunnel" },
-    ProtocolOption { label: "xgre-ip", description: "IP-over-GRE tunnel" },
-    ProtocolOption { label: "6to4", description: "6to4 transition tunnel" },
-    ProtocolOption { label: "ipip", description: "IP-in-IP tunnel" },
-    ProtocolOption { label: "gre", description: "Generic Routing Encapsulation tunnel" },
+    ProtocolOption {
+        label: "xgre",
+        description: "GRE-based L3 tunnel",
+    },
+    ProtocolOption {
+        label: "xgre-ip",
+        description: "IP-over-GRE tunnel",
+    },
+    ProtocolOption {
+        label: "6to4",
+        description: "6to4 transition tunnel",
+    },
+    ProtocolOption {
+        label: "ipip",
+        description: "IP-in-IP tunnel",
+    },
+    ProtocolOption {
+        label: "gre",
+        description: "Generic Routing Encapsulation tunnel",
+    },
 ];
 
 pub const UDP_CRYPT_OPTIONS: &[ProtocolOption] = &[
-    ProtocolOption { label: "wg-stealth", description: "stealth WireGuard-style UDP tunnel" },
-    ProtocolOption { label: "rudp-fec", description: "reliable UDP with forward-error correction" },
+    ProtocolOption {
+        label: "wg-stealth",
+        description: "stealth WireGuard-style UDP tunnel",
+    },
+    ProtocolOption {
+        label: "rudp-fec",
+        description: "reliable UDP with forward-error correction",
+    },
 ];
 
 pub fn protocols_for_layer(layer: ReverseLayer) -> &'static [ProtocolOption] {
@@ -222,10 +270,7 @@ mod tests {
     fn backhaul_has_seven_documented_linux_transport_choices() {
         assert_eq!(BACKHAUL_TRANSPORT_OPTIONS.len(), 7);
         assert_eq!(BACKHAUL_TRANSPORT_OPTIONS[0].value, BackhaulTransport::Tcp);
-        assert_eq!(
-            BACKHAUL_TRANSPORT_OPTIONS[6].value,
-            BackhaulTransport::Udp
-        );
+        assert_eq!(BACKHAUL_TRANSPORT_OPTIONS[6].value, BackhaulTransport::Udp);
     }
 
     #[test]
