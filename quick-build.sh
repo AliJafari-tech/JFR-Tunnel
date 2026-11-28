@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-APP_NAME="Backhaul GUI"
+APP_NAME="Jafar Tunnel"
 REPOSITORY="AliJafari-tech/backhaul-gui"
 BRANCH="main"
 CALLER_DIR="$PWD"
@@ -54,7 +54,7 @@ fail() {
 is_project_root() {
     local dir="$1"
     [[ -f "${dir}/Cargo.toml" ]] &&
-        grep -Eq '^name[[:space:]]*=[[:space:]]*"backhaul-gui"' "${dir}/Cargo.toml"
+        grep -Eq '^name[[:space:]]*=[[:space:]]*"jafar-tunnel"' "${dir}/Cargo.toml"
 }
 
 resolve_project_source() {
@@ -62,7 +62,7 @@ resolve_project_source() {
     local script_dir=""
 
     # Local execution: use the directory containing this script when it is
-    # a real file inside the Backhaul GUI repository.
+    # a real file inside the Jafar Tunnel repository.
     if [[ -n "$script_source" && -f "$script_source" ]]; then
         script_dir="$(cd -- "$(dirname -- "$script_source")" && pwd)"
         if is_project_root "$script_dir"; then
@@ -79,7 +79,7 @@ resolve_project_source() {
 
     # Piped execution from any other directory: fetch the main source archive.
     command -v tar >/dev/null 2>&1 || fail "The tar command is required to extract the source archive."
-    TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/backhaul-gui-build.XXXXXX")"
+    TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/jafar-tunnel-build.XXXXXX")"
     local archive="${TEMP_DIR}/source.tar.gz"
     local archive_url="https://codeload.github.com/${REPOSITORY}/tar.gz/refs/heads/${BRANCH}"
 
@@ -133,7 +133,7 @@ main() {
             fail "Windows support is in development. Quick Build currently targets Linux only."
             ;;
         *)
-            fail "Unsupported operating system: ${os}. Backhaul GUI is currently developed for Linux only."
+            fail "Unsupported operating system: ${os}. Jafar Tunnel is currently developed for Linux only."
             ;;
     esac
 
@@ -184,11 +184,11 @@ main() {
     info "Building optimized release binary..."
     cargo build --release
 
-    binary="${PROJECT_DIR}/target/release/backhaul-gui"
+    binary="${PROJECT_DIR}/target/release/jafar-tunnel"
     [[ -x "$binary" ]] || fail "Expected release binary was not found: ${binary}"
 
     if [[ "$REMOTE_BUILD" -eq 1 ]]; then
-        output_path="${CALLER_DIR}/backhaul-gui"
+        output_path="${CALLER_DIR}/jafar-tunnel"
         cp -- "$binary" "${output_path}.tmp.$$"
         chmod 755 "${output_path}.tmp.$$"
         mv -f -- "${output_path}.tmp.$$" "$output_path"

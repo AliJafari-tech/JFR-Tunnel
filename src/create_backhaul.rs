@@ -25,7 +25,7 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
 
     if !system::is_root() {
         ui::error("Creating a system service requires root permissions.");
-        ui::info("Exit Backhaul GUI and run it with sudo, then retry.");
+        ui::info("Exit Jafar Tunnel and run it with sudo, then retry.");
         ui::wait_for_enter()?;
         return Ok(());
     }

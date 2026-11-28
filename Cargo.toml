@@ -1,13 +1,13 @@
 [package]
-name = "backhaul-gui"
-version = "0.5.3"
+name = "jafar-tunnel"
+version = "0.5.4"
 edition = "2021"
-description = "Classic terminal manager for Backhaul tunnels"
+description = "Jafar Tunnel — classic terminal manager powered by Backhaul"
 license = "MIT"
 readme = "README.md"
 
 [[bin]]
-name = "backhaul-gui"
+name = "jafar-tunnel"
 path = "src/main.rs"
 
 [dependencies]

@@ -1,12 +1,13 @@
-# Backhaul GUI — Project Architecture & Handoff
+# Jafar Tunnel — Project Architecture & Handoff
 
 This file is the project source of truth for future contributors and AI coding agents. Read it before implementing features or changing architecture.
 
 ## 1. Product goal
 
-Build **backhaul-gui**, a Rust application that manages multiple Backhaul tunnels on Linux. Despite the name, the current interface is a classic terminal menu, not a desktop GUI and not a full-screen TUI.
+Build **Jafar Tunnel**, a Rust application that manages multiple tunnels on Linux. The current tunnel core is Backhaul; a future Jafar Tunnel core may replace it. The interface is a classic terminal menu, not a desktop GUI and not a full-screen TUI.
 
 Primary goals:
+- Brand the management application as **Jafar Tunnel**; the current tunnel engine is Backhaul and may be replaced by a Jafar Tunnel core in future work.
 - Reliable tunnel lifecycle management through systemd.
 - One shared Backhaul executable for all tunnels.
 - Independent TOML configuration and systemd service per tunnel.
@@ -50,6 +51,8 @@ The behavior, prompts, and TOML fields for Create Iran and Create Kharej must be
 ## 4. Critical Backhaul deployment invariant
 
 **Exactly one Backhaul executable is shared by every tunnel.**
+
+The Jafar Tunnel manager executable is named `jafar-tunnel`. Keep the existing repository slug and `/opt/backhaul-manager` data paths stable for compatibility unless a separately specified migration is implemented.
 
 Suggested managed layout:
 
@@ -258,8 +261,8 @@ Linux is the only active development, testing, and release target. Windows is ex
 
 The repository-level `quick-build.sh` supports two modes:
 
-1. **Local mode:** run `./quick-build.sh` from a cloned repository. It builds from that checkout and leaves the binary at `target/release/backhaul-gui`.
-2. **Remote one-line mode:** run `curl -fsSL https://raw.githubusercontent.com/AliJafari-tech/backhaul-gui/main/quick-build.sh | bash` from any directory. The script downloads the current `main` source archive to a temporary directory, builds it, copies the resulting binary to `./backhaul-gui` in the caller's current directory, and removes its temporary source directory.
+1. **Local mode:** run `./quick-build.sh` from a cloned repository. It builds from that checkout and leaves the binary at `target/release/jafar-tunnel`.
+2. **Remote one-line mode:** run `curl -fsSL https://raw.githubusercontent.com/AliJafari-tech/backhaul-gui/main/quick-build.sh | bash` from any directory. The script downloads the current `main` source archive to a temporary directory, builds it, copies the resulting binary to `./jafar-tunnel` in the caller's current directory, and removes its temporary source directory.
 
 The script must:
 - Reject non-Linux operating systems with a clear message.
@@ -282,7 +285,7 @@ Do not add Windows build support as part of routine work. The script must not at
 5. [x] Implement tunnel inventory and systemd management, including safe config editing and backed-up deletion.
 6. [ ] Implement user-facing update rollback and service-restart guidance.
 7. [x] Add CI checks for formatting, tests, and Linux release builds.
-8. [x] Publish tagged Backhaul GUI releases and binary assets (v0.2.0–v0.4.0 published; continue for each release).
+8. [x] Publish tagged Jafar Tunnel releases and binary assets (v0.2.0–v0.5.3 published; continue for each release).
 
 Do not mark a feature complete until code and tests exist.
 

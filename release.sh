@@ -27,14 +27,14 @@ echo "Checking formatting..."
 cargo fmt --all -- --check
 echo "Running tests..."
 cargo test --all-targets
-echo "Building Backhaul GUI v${VERSION}..."
+echo "Building Jafar Tunnel v${VERSION}..."
 cargo build --release
 
 OUT_DIR="release/v${VERSION}"
-ASSET="${OUT_DIR}/backhaul-gui-v${VERSION}-linux-${ARCH}"
+ASSET="${OUT_DIR}/jafar-tunnel-v${VERSION}-linux-${ARCH}"
 
 mkdir -p "$OUT_DIR"
-cp -- target/release/backhaul-gui "${ASSET}.tmp"
+cp -- target/release/jafar-tunnel "${ASSET}.tmp"
 chmod 755 "${ASSET}.tmp"
 mv -f -- "${ASSET}.tmp" "$ASSET"
 (cd "$OUT_DIR" && sha256sum "$(basename -- "$ASSET")" > "$(basename -- "$ASSET").sha256")

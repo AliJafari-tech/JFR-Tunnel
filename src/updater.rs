@@ -13,7 +13,7 @@ pub fn run() -> Result<()> {
             ui::error(&format!(
                 "The saved GitHub repository setting is invalid: {error:#}"
             ));
-            ui::info("Run Backhaul GUI as root and use Change repository to correct it.");
+            ui::info("Run Jafar Tunnel as root and use Change repository to correct it.");
             println!();
             ui::wait_for_enter()?;
             return Ok(());
@@ -106,7 +106,7 @@ pub fn run() -> Result<()> {
 
                 if !system::is_root() {
                     ui::error("Installing into /opt/backhaul-manager requires root permissions.");
-                    ui::info("Exit Backhaul GUI and run it with sudo to install the release.");
+                    ui::info("Exit Jafar Tunnel and run it with sudo to install the release.");
                     println!();
                     ui::wait_for_enter()?;
                     continue;
@@ -211,7 +211,7 @@ pub fn run() -> Result<()> {
                 if !system::is_root() {
                     ui::error("Saving a system-wide repository requires root permissions.");
                     ui::info(
-                        "Exit Backhaul GUI and run it with sudo, then choose Change repository.",
+                        "Exit Jafar Tunnel and run it with sudo, then choose Change repository.",
                     );
                     println!();
                     ui::wait_for_enter()?;

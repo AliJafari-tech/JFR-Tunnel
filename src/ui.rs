@@ -52,7 +52,7 @@ pub fn draw_header() {
         "{}",
         paint(
             &format!(
-                "Backhaul GUI v{} — Linux tunnel manager, one Iran to many Kharej",
+                "Jafar Tunnel v{} — currently powered by Backhaul",
                 env!("CARGO_PKG_VERSION")
             ),
             GRAY
@@ -226,7 +226,7 @@ pub fn show_stage_message(title: &str, description: &str, status: &str) -> Resul
 
 pub fn show_goodbye() {
     println!();
-    println!("{}", paint("Backhaul GUI closed. Goodbye!", GREEN));
+    println!("{}", paint("Jafar Tunnel closed. Goodbye!", GREEN));
 }
 
 pub fn wait_for_enter() -> Result<()> {

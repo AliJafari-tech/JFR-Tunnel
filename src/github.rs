@@ -134,7 +134,7 @@ pub struct ReleaseAsset {
 
 fn github_client() -> Result<reqwest::blocking::Client> {
     reqwest::blocking::Client::builder()
-        .user_agent(concat!("backhaul-gui/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("jafar-tunnel/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(90))
         .build()
         .context("Failed to create GitHub HTTP client")
@@ -329,7 +329,7 @@ pub fn install_release(
 ) -> Result<PathBuf> {
     if !system::is_root() {
         bail!(
-            "Installing Backhaul requires root permissions. Exit and run Backhaul GUI with sudo."
+            "Installing Backhaul requires root permissions. Exit and run Jafar Tunnel with sudo."
         );
     }
 

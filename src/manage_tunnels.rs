@@ -121,7 +121,7 @@ fn manage_one(tunnel: &Tunnel) -> Result<()> {
 
         if !system::is_root() {
             ui::error("Changing a system service requires root permissions.");
-            ui::info("Exit Backhaul GUI and run it with sudo, then retry.");
+            ui::info("Exit Jafar Tunnel and run it with sudo, then retry.");
             ui::wait_for_enter()?;
             continue;
         }
@@ -315,7 +315,7 @@ fn delete_tunnel(tunnel: &Tunnel) -> Result<()> {
 
 fn require_root() -> Result<()> {
     if !system::is_root() {
-        bail!("This operation requires root permissions; run Backhaul GUI with sudo");
+        bail!("This operation requires root permissions; run Jafar Tunnel with sudo");
     }
     Ok(())
 }

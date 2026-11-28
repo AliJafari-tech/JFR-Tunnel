@@ -43,7 +43,7 @@ pub fn main_menu_items() -> Vec<MenuItem> {
         },
         MenuItem {
             label: "Exit",
-            description: "exit Backhaul GUI",
+            description: "exit Jafar Tunnel",
             action: MenuAction::Exit,
         },
     ]

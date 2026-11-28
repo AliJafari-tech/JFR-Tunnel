@@ -1,6 +1,6 @@
-# Backhaul GUI
+# Jafar Tunnel
 
-A Rust-based classic terminal manager for the official [Musixal/Backhaul](https://github.com/Musixal/Backhaul) program.
+A Rust-based classic terminal tunnel manager. The current core is the official [Musixal/Backhaul](https://github.com/Musixal/Backhaul); a Jafar Tunnel core may replace it in a later development phase.
 
 The interface takes inspiration from the numbered terminal interaction style of C-Tunnel: ASCII branding, horizontal separators, colored option numbers, bold labels, muted descriptions, and line-based input. It deliberately does **not** use a full-screen TUI or switch to an alternate terminal screen, so normal terminal selection and copy/paste remain natural in Konsole and SSH sessions.
 
@@ -16,6 +16,7 @@ The main menu is data-driven. To add a future top-level option, add a `MenuItem`
 
 ## Core architecture rules
 
+- **Product name:** Jafar Tunnel. The existing GitHub repository slug and `/opt/backhaul-manager` data path remain stable for compatibility.
 - **One shared Backhaul executable:** `/opt/backhaul-manager/bin/backhaul`.
 - **One TOML file per tunnel:** `/opt/backhaul-manager/configs/<tunnel-name>.toml`.
 - **One systemd service per tunnel:** `backhaul-<tunnel-name>.service`.
@@ -47,13 +48,13 @@ curl -fsSL https://raw.githubusercontent.com/AliJafari-tech/backhaul-gui/main/qu
 
 Quick Build downloads the latest build script and the current `main` source snapshot, detects the Linux architecture, checks for Rust/Cargo, installs the stable Rust toolchain for the current user through the official Rustup installer if needed, runs formatting checks (when available), runs all-target tests, and builds the optimized release binary.
 
-When invoked through the command above, the resulting executable is saved as `./backhaul-gui` in the directory where the command was run. When invoked locally from a cloned repository with `./quick-build.sh`, the executable is saved at `target/release/backhaul-gui`.
+When invoked through the command above, the resulting executable is saved as `./jafar-tunnel` in the directory where the command was run. When invoked locally from a cloned repository with `./quick-build.sh`, the executable is saved at `target/release/jafar-tunnel`.
 
 The script does not use `sudo` and does not install OS packages. Run it as your normal user. It requires `curl` or `wget` to download source/toolchain components if needed.
 
 ## Versioned release builds
 
-The application version is stored in `Cargo.toml`. Run `./release.sh` on Linux to check formatting, run all tests, build the optimized binary, and place the versioned executable plus its SHA-256 file under `release/v<version>/`. It also snapshots that version's source under `versions/v<version>/source/`, excluding Git metadata, build output, and release binaries. Existing source snapshots are not overwritten; increment the Cargo version for each new release. Source snapshots through v0.5.3 are included. Push a matching tag such as `v0.5.3` to run the GitHub release workflow, which publishes the Linux x86_64 binary and checksum as release assets.
+The application version is stored in `Cargo.toml`. Run `./release.sh` on Linux to check formatting, run all tests, build the optimized Jafar Tunnel binary, and place the versioned executable plus its SHA-256 file under `release/v<version>/`. It also snapshots that version's source under `versions/v<version>/source/`, excluding Git metadata, build output, and release binaries. Existing source snapshots are not overwritten; increment the Cargo version for each new release. Source snapshots through v0.5.4 are included. Push a matching tag such as `v0.5.4` to run the GitHub release workflow, which publishes the Linux x86_64 binary and checksum as release assets.
 
 Windows is explicitly reported as **in development**; this project is currently focused on Linux.
 
@@ -61,7 +62,7 @@ Windows is explicitly reported as **in development**; this project is currently 
 
 The main-menu **Update** entry uses a compact menu matching the C-Tunnel-style reference:
 
-- **Installed:** the version recorded by Backhaul GUI.
+- **Installed:** the Backhaul core version installed by Jafar Tunnel.
 - **Repository:** the selected upstream GitHub repository.
 - **Latest on GitHub:** the newest published stable release.
 - **1) Update now:** downloads and installs the latest stable compatible Linux release.
@@ -74,7 +75,7 @@ The selected repository is stored system-wide at `/opt/backhaul-manager/reposito
 
 The selected release archive is verified using the GitHub asset SHA-256 digest or that release's `checksums.txt`. The archive, extracted executable, and ELF architecture are validated before the shared binary is atomically installed at `/opt/backhaul-manager/bin/backhaul`. The previous binary is kept at `/opt/backhaul-manager/bin/backhaul.previous`. The version metadata records both the installed tag and its source repository, so switching to another repository with the same tag still triggers an update.
 
-The updater does **not** modify tunnel TOML files or restart systemd services. This updates the **Backhaul executable**, not the Backhaul GUI application itself. Only public GitHub repositories using the Backhaul release asset naming convention are currently supported.
+The updater does **not** modify tunnel TOML files or restart systemd services. It updates the **Backhaul core executable**, not Jafar Tunnel itself. Only public GitHub repositories using the Backhaul release asset naming convention are currently supported.
 
 ## Manual Build
 
@@ -84,7 +85,7 @@ If Rust and Cargo are already installed, run these commands from the repository 
 cargo fmt --all -- --check
 cargo test --all-targets
 cargo build --release
-./target/release/backhaul-gui
+./target/release/jafar-tunnel
 ```
 
 Root is not required just to open the menu. Tunnel creation and other system-wide operations check for root when needed. Do not run Cargo as root.
@@ -111,4 +112,4 @@ Root is not required just to open the menu. Tunnel creation and other system-wid
 - [ ] User-facing manual rollback from the previous-binary backup
 - [x] Versioned Linux release build directory and GitHub tag release workflow
 
-Create Iran and Create Kharej support Backhaul Reverse Layer 4. Direct mode and non-Backhaul reverse tunnel engines remain in development. Manage Tunnels discovers managed TOML configs, displays service status, supports service controls and recent logs, validates config edits and keeps backups, and deletes selected tunnels only after exact-name confirmation. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved. The current application version is 0.5.3.
+Create Iran and Create Kharej currently use Backhaul Reverse Layer 4. Direct mode and non-Backhaul reverse tunnel engines remain in development. Manage Tunnels discovers managed TOML configs, displays service status, supports service controls and recent logs, validates config edits and keeps backups, and deletes selected tunnels only after exact-name confirmation. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved. The current application version is 0.5.4.
