@@ -40,10 +40,7 @@ impl App {
             match item.action {
                 MenuAction::CreateIran => self.create_tunnel(TunnelSide::Iran)?,
                 MenuAction::CreateKharej => self.create_tunnel(TunnelSide::Kharej)?,
-                MenuAction::ManageTunnels => ui::show_placeholder(
-                    "MANAGE TUNNELS",
-                    "Inspect backhaul-<name>.service instances and their TOML files.",
-                )?,
+                MenuAction::ManageTunnels => crate::manage_tunnels::run()?,
                 MenuAction::Update => updater::run()?,
                 MenuAction::Exit => {
                     ui::show_goodbye();

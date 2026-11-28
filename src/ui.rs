@@ -224,19 +224,6 @@ pub fn show_stage_message(title: &str, description: &str, status: &str) -> Resul
     wait_for_enter()
 }
 
-pub fn show_placeholder(title: &str, description: &str) -> Result<()> {
-    clear_screen();
-    draw_header();
-    println!("{}", paint(title, WHITE_BOLD));
-    println!();
-    println!("{}", paint(description, GRAY));
-    println!();
-    warning("This workflow is reserved for the next implementation stage.");
-    println!();
-    draw_rule();
-    wait_for_enter()
-}
-
 pub fn show_goodbye() {
     println!();
     println!("{}", paint("Backhaul GUI closed. Goodbye!", GREEN));

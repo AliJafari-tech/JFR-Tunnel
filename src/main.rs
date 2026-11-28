@@ -2,6 +2,7 @@ mod app;
 mod config;
 mod create_backhaul;
 mod github;
+mod manage_tunnels;
 mod menu;
 mod system;
 mod systemd;

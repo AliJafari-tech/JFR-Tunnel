@@ -279,7 +279,7 @@ Do not add Windows build support as part of routine work. The script must not at
 2. [x] Implement GitHub release listing, compatible asset selection, download, validation, and shared-binary installation.
 3. [ ] Implement Create Iran from the owner's exact workflow specification.
 4. [ ] Implement Create Kharej from the owner's exact workflow specification.
-5. [ ] Implement tunnel inventory and systemd management.
+5. [ ] Complete tunnel inventory and systemd management (inventory, status, controls, and logs implemented in v0.3.0; edit/delete remain).
 6. [ ] Implement user-facing update rollback and service-restart guidance.
 7. [x] Add CI checks for formatting, tests, and Linux release builds.
 8. [ ] Publish tagged Backhaul GUI releases and binary assets.
@@ -307,14 +307,15 @@ Implemented in this repository:
 - CI formatting check, tests, and release build all pass on the current main branch.
 - Versioned release build script writes Linux x86_64/aarch64 binary artifacts and SHA-256 files to `release/v<version>/`.
 - GitHub tag workflow checks the tag against `Cargo.toml`, runs formatting/tests/release build, and publishes a Linux x86_64 binary plus checksum.
+- Manage Tunnels discovers valid managed TOML files, shows role and systemd load/active/enabled states, and supports start/stop/restart/enable/disable plus the latest 50 journal entries.
 
 Not yet implemented:
 - Direct tunnel implementation and non-Backhaul reverse tunnel engines.
-- Tunnel inventory, status, logs, editing, deletion, and systemctl controls.
+- Tunnel config editing and deletion.
 - User-facing manual rollback from the previous-binary backup.
 - Published Backhaul GUI release binaries.
 
-The Update action is operational for the shared Backhaul binary. Create Iran and Create Kharej support Backhaul Reverse Layer 4; their Direct and other reverse-family paths remain in development. Manage Tunnels remains a placeholder.
+The Update action is operational for the shared Backhaul binary. Create Iran and Create Kharej support Backhaul Reverse Layer 4; their Direct and other reverse-family paths remain in development. Manage Tunnels supports inventory, status, service controls, and logs; editing and deletion remain unimplemented.
 
 ## 17. Instructions for future AI agents
 

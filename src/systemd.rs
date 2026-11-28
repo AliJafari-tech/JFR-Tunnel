@@ -1,5 +1,21 @@
 use anyhow::{bail, Context, Result};
-use std::process::Command;
+use std::process::{Command, Output};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnitStatus {
+    pub load: String,
+    pub active: String,
+    pub enabled: String,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum ServiceAction {
+    Start,
+    Stop,
+    Restart,
+    Enable,
+    Disable,
+}
 
 /// Build a systemd unit name for a tunnel after strict name validation.
 pub fn service_name(tunnel_name: &str) -> Result<String> {
@@ -41,15 +57,80 @@ pub fn disable_and_stop(unit: &str) {
     let _ = run_systemctl(&["daemon-reload"]);
 }
 
-fn run_systemctl(args: &[&str]) -> Result<()> {
-    let status = Command::new("systemctl")
-        .args(args)
+pub fn unit_status(unit: &str) -> Result<UnitStatus> {
+    Ok(UnitStatus {
+        load: output_value(&["show", "--property=LoadState", "--value", unit])?,
+        active: output_value(&["show", "--property=ActiveState", "--value", unit])?,
+        enabled: match run_output(&["is-enabled", unit]) {
+            Ok(output) if output.status.success() => trim_output(output),
+            Ok(output) => {
+                let value = trim_output(output);
+                if value.is_empty() {
+                    "disabled".to_owned()
+                } else {
+                    value
+                }
+            }
+            Err(_) => "unknown".to_owned(),
+        },
+    })
+}
+
+pub fn operate(unit: &str, action: ServiceAction) -> Result<()> {
+    let verb = match action {
+        ServiceAction::Start => "start",
+        ServiceAction::Stop => "stop",
+        ServiceAction::Restart => "restart",
+        ServiceAction::Enable => "enable",
+        ServiceAction::Disable => "disable",
+    };
+    run_systemctl(&[verb, unit])
+}
+
+pub fn show_logs(unit: &str) -> Result<()> {
+    let status = Command::new("journalctl")
+        .args(["--unit", unit, "--lines", "50", "--no-pager"])
         .status()
-        .with_context(|| format!("Could not run systemctl {}", args.join(" ")))?;
+        .context("Could not run journalctl")?;
     if !status.success() {
-        bail!("systemctl {} failed with {status}", args.join(" "));
+        bail!("journalctl failed with {status}");
     }
     Ok(())
+}
+
+fn run_systemctl(args: &[&str]) -> Result<()> {
+    let output = run_output(args)?;
+    if !output.status.success() {
+        bail!(
+            "systemctl {} failed: {}",
+            args.join(" "),
+            trim_output(output)
+        );
+    }
+    Ok(())
+}
+
+fn output_value(args: &[&str]) -> Result<String> {
+    let output = run_output(args)?;
+    if !output.status.success() {
+        bail!(
+            "systemctl {} failed: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stderr).trim()
+        );
+    }
+    Ok(trim_output(output))
+}
+
+fn run_output(args: &[&str]) -> Result<Output> {
+    Command::new("systemctl")
+        .args(args)
+        .output()
+        .with_context(|| format!("Could not run systemctl {}", args.join(" ")))
+}
+
+fn trim_output(output: Output) -> String {
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
 #[cfg(test)]

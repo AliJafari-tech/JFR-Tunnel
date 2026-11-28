@@ -104,9 +104,10 @@ Root is not required just to open the menu. Tunnel creation and other system-wid
 - [x] Backhaul Layer 4 wizard and TOML generation for the seven supported transports
 - [x] Independent systemd unit creation and enable/start for confirmed Backhaul tunnels
 - [ ] Direct tunnel implementation and non-Backhaul reverse tunnel engines
-- [ ] Tunnel listing, status, logs, edit, and delete
+- [x] Tunnel listing, role/status display, logs, and service start/stop/restart/enable/disable
+- [ ] Tunnel config editing and deletion
 - [x] Safe shared-binary replacement with previous-binary backup and version-metadata rollback
 - [ ] User-facing manual rollback from the previous-binary backup
 - [x] Versioned Linux release build directory and GitHub tag release workflow
 
-Create Iran and Create Kharej support Backhaul Reverse Layer 4. Direct mode and non-Backhaul reverse tunnel engines remain in development. Manage Tunnels remains a placeholder. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved. The current application version is 0.2.0.
+Create Iran and Create Kharej support Backhaul Reverse Layer 4. Direct mode and non-Backhaul reverse tunnel engines remain in development. Manage Tunnels discovers managed TOML configs, displays service status, supports service controls, and shows recent logs; editing and deletion are still planned. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved. The current application version is 0.3.0.
