@@ -57,6 +57,14 @@ pub fn disable_and_stop(unit: &str) {
     let _ = run_systemctl(&["daemon-reload"]);
 }
 
+pub fn disable_and_stop_checked(unit: &str) -> Result<()> {
+    run_systemctl(&["disable", "--now", unit])
+}
+
+pub fn reload() -> Result<()> {
+    run_systemctl(&["daemon-reload"])
+}
+
 pub fn unit_status(unit: &str) -> Result<UnitStatus> {
     Ok(UnitStatus {
         load: output_value(&["show", "--property=LoadState", "--value", unit])?,

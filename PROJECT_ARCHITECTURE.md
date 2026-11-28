@@ -209,18 +209,18 @@ Still planned:
 - Optional configurable release pagination and richer download progress.
 - Clear post-update guidance about restarting selected services when the owner decides that should be offered.
 
-## 11. Manage Tunnels (planned)
+## 11. Manage Tunnels
 
 The tunnel inventory should be derived from managed TOML files and correlated with systemd state.
 
-Likely operations (the owner will specify exact menu structure):
+Implemented operations:
 - List tunnels.
 - Show a tunnel's status.
 - Start, stop, and restart one tunnel.
 - Enable/disable a tunnel at boot.
 - View logs for one tunnel.
-- Edit and validate one TOML file.
-- Delete one tunnel after explicit confirmation.
+- Edit a TOML file through `SUDO_EDITOR`, `VISUAL`, or `EDITOR` (falling back to `vi`), validate its TOML/schema essentials, create a private backup, atomically save, and restart an active service. Restore the old config if restart fails.
+- Delete a tunnel after typing its exact name. Keep config/unit backups under `/opt/backhaul-manager/data/tunnels/<name>/backups/`, stop and disable only its service, remove its managed config and unit, then reload systemd.
 
 Deleting a tunnel must never remove the shared Backhaul binary. All operations must be scoped to the selected tunnel.
 
@@ -279,10 +279,10 @@ Do not add Windows build support as part of routine work. The script must not at
 2. [x] Implement GitHub release listing, compatible asset selection, download, validation, and shared-binary installation.
 3. [ ] Implement Create Iran from the owner's exact workflow specification.
 4. [ ] Implement Create Kharej from the owner's exact workflow specification.
-5. [ ] Complete tunnel inventory and systemd management (inventory, status, controls, and logs implemented in v0.3.0; edit/delete remain).
+5. [x] Implement tunnel inventory and systemd management, including safe config editing and backed-up deletion.
 6. [ ] Implement user-facing update rollback and service-restart guidance.
 7. [x] Add CI checks for formatting, tests, and Linux release builds.
-8. [ ] Publish tagged Backhaul GUI releases and binary assets.
+8. [x] Publish tagged Backhaul GUI releases and binary assets (v0.2.0–v0.4.0 published; continue for each release).
 
 Do not mark a feature complete until code and tests exist.
 
@@ -308,14 +308,14 @@ Implemented in this repository:
 - Versioned release build script writes Linux x86_64/aarch64 binaries and SHA-256 files to `release/v<version>/`, and a source-only snapshot to `versions/v<version>/source/`. Git metadata, build output, and release binaries are excluded from source snapshots. Existing version snapshots are not overwritten.
 - GitHub tag workflow checks the tag against `Cargo.toml`, runs formatting/tests/release build, and publishes a Linux x86_64 binary plus checksum.
 - Manage Tunnels discovers valid managed TOML files, shows role and systemd load/active/enabled states, and supports start/stop/restart/enable/disable plus the latest 50 journal entries.
+- Manage Tunnels supports root-only config editing through `SUDO_EDITOR`, `VISUAL`, or `EDITOR` (falling back to `vi`), validates TOML role/required fields/transports, backs up before atomic replacement, restarts active services, and restores the old config if restart fails.
+- Manage Tunnels requires typing the exact tunnel name to delete; it backs up config and managed unit under `/opt/backhaul-manager/data/tunnels/<name>/backups/`, disables/stops the selected unit, removes only its config/unit, and reloads systemd.
 
 Not yet implemented:
 - Direct tunnel implementation and non-Backhaul reverse tunnel engines.
-- Tunnel config editing and deletion.
 - User-facing manual rollback from the previous-binary backup.
-- Published Backhaul GUI release binaries.
 
-The Update action is operational for the shared Backhaul binary. Create Iran and Create Kharej support Backhaul Reverse Layer 4; their Direct and other reverse-family paths remain in development. Manage Tunnels supports inventory, status, service controls, and logs; editing and deletion remain unimplemented.
+The Update action is operational for the shared Backhaul binary. Create Iran and Create Kharej support Backhaul Reverse Layer 4; their Direct and other reverse-family paths remain in development. Manage Tunnels supports inventory, status, controls, logs, validated config editing, and backed-up deletion.
 
 ## 17. Instructions for future AI agents
 
