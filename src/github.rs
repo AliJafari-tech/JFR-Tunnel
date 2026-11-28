@@ -387,7 +387,7 @@ fn install_binary_atomically(extracted_binary: &Path, version: &str) -> Result<P
             std::io::copy(&mut backup, rollback.as_file_mut())?;
             rollback.as_file().set_permissions(fs::Permissions::from_mode(0o755))?;
             rollback.as_file().sync_all()?;
-            rollback.persist(binary_path).map_err(|persist_error| persist_error.error)
+            rollback.persist(binary_path).map(|_| ()).map_err(|persist_error| persist_error.error)
         } else {
             fs::remove_file(binary_path)
         };
