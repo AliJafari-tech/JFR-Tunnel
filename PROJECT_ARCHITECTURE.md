@@ -137,38 +137,40 @@ Keep presentation, domain logic, GitHub access, filesystem changes, and systemd 
 
 ## 8. GitHub Release Manager
 
-The manager uses the official GitHub Releases API for `Musixal/Backhaul` and requests the latest 30 releases. Draft releases are excluded; pre-releases remain visible and are labelled. The UI identifies the latest stable release and displays the installed version, release date, and whether a compatible Linux asset exists.
+The manager uses a configurable public GitHub repository. The default is `Musixal/Backhaul`; the selected repository is stored at `/opt/backhaul-manager/repository`. The Change repository action accepts `OWNER/REPOSITORY` or `https://github.com/OWNER/REPOSITORY`, validates that it is a GitHub HTTPS URL or shorthand, checks the repository's published releases, and only saves repositories whose latest stable release contains a compatible Backhaul Linux asset. Saving the system-wide setting requires root.
 
-Current supported assets are matched by exact name:
+The Update screen displays the installed version, configured repository URL, and latest published stable release. Its options are:
+1. **Update now** — installs the latest stable release with an architecture-compatible asset.
+2. **Change repository** — validate and save another compatible public GitHub repository.
+3. **0** — return to the main menu.
+
+The manager requests the latest 30 releases. Draft releases are excluded; pre-releases are ignored when choosing the latest stable version. Current supported assets are matched by exact name:
 - `backhaul_linux_amd64.tar.gz`
 - `backhaul_linux_arm64.tar.gz`
 
-The downloader accepts only the official GitHub Backhaul release-download URL prefix. Downloads are streamed to a temporary directory with size limits. Integrity verification uses the asset's GitHub API `digest` field when available; older releases fall back to that release's `checksums.txt`. If neither source provides a trusted SHA-256 value, installation is refused.
+The downloader accepts only the configured repository's own GitHub release-download URL prefix. Downloads are streamed to a temporary directory with size limits. Integrity verification uses the asset's GitHub API `digest` field when available; older releases fall back to that repository release's `checksums.txt`. If neither source provides a trusted SHA-256 value, installation is refused.
 
-Before installation, the manager checks:
-- Reported asset size (when supplied by GitHub).
-- SHA-256 digest.
-- Gzip/tar archive validity and size limits.
-- A single regular archive entry named `backhaul`.
-- Linux ELF magic, little-endian format, and CPU machine type.
+Before installation, the manager checks reported asset size (when supplied), SHA-256 digest, gzip/tar archive validity and size limits, the regular `backhaul` archive entry, Linux ELF magic, little-endian format, and CPU machine type.
 
 The verified executable is staged in the destination directory and atomically moved to `/opt/backhaul-manager/bin/backhaul`. The previous executable is preserved at `/opt/backhaul-manager/bin/backhaul.previous`. Version metadata is written atomically; if metadata replacement fails, the binary is rolled back to the previous copy. Installation requires root; release browsing does not.
 
 The updater does not modify TOML files or restart systemd services. Running processes continue using their already-loaded executable; newly started services use the updated shared binary. A user-facing manual rollback action remains future work.
 
-Do not assume every release has identical asset names. Handle API/network errors, rate limits, missing assets, and unsupported architectures clearly. Public release metadata does not require a GitHub token.
-
-Official upstream: https://github.com/Musixal/Backhaul
+Only public repositories with the expected Backhaul release asset naming convention are supported. Private repository authentication is not implemented.
 
 ## 9. Update semantics
 
-The main-menu **Update** action updates the shared Backhaul executable, not each tunnel separately and not the Backhaul GUI application.
+The main-menu **Update** action uses this user flow:
+- Display Installed, Repository, and Latest on GitHub in the reference layout.
+- **Update now** installs the latest stable compatible release after explicit confirmation.
+- **Change repository** accepts a GitHub URL or `OWNER/REPOSITORY`, validates public access and a compatible stable Linux asset, then persists the setting system-wide.
+- **0** returns to the main menu.
 
 Implemented:
-- Show installed and available Backhaul versions.
-- Display pre-release and latest-stable labels.
-- Select a release that has a compatible Linux asset.
-- Download and verify the selected archive.
+- Show installed and latest stable Backhaul versions.
+- Display and persist the configured public GitHub repository.
+- Validate a candidate repository before saving it.
+- Download and verify the selected repository's latest stable compatible archive.
 - Atomically replace the single shared binary.
 - Preserve the previous binary and version metadata on the normal failure path.
 - Keep tunnel TOML files unchanged.
@@ -265,12 +267,14 @@ Implemented in this repository:
 - Data-driven menu list and automatic numbering.
 - Standard line input/output for copy/paste compatibility.
 - ANSI presentation with `NO_COLOR` support.
-- GitHub Releases API integration for the official Backhaul repository (latest 30 published releases).
+- GitHub Releases API integration for the configured public Backhaul repository (latest 30 published releases).
 - Release selection, stable/pre-release labels, and exact Linux amd64/arm64 asset matching.
 - SHA-256 verification through GitHub asset digests or release `checksums.txt`.
 - Archive size, archive-entry, ELF, and ELF architecture validation.
 - Atomic shared-binary installation, previous-binary backup, and atomic installed-version metadata.
-- Update menu integration; browsing releases does not require root, while installing requires root.
+- Update menu matching the reference layout: Installed / Repository / Latest on GitHub, Update now, Change repository, and 0 to go back.
+- System-wide repository setting at `/opt/backhaul-manager/repository`; alternate repositories are validated before saving.
+- Update menu browsing does not require root, while changing the system-wide repository or installing requires root.
 - CI formatting check, tests, and release build all pass on the current main branch.
 
 Not yet implemented:

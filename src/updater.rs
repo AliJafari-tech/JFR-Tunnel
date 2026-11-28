@@ -1,177 +1,233 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 use crate::{config, github, system, ui};
 
 pub fn run() -> Result<()> {
-    ui::clear_screen();
-    ui::draw_header();
-    ui::draw_section("BACKHAUL UPDATE MANAGER");
-
     let architecture = system::architecture();
-    let installed_version = config::installed_version();
-    let binary_installed = std::path::Path::new(config::BINARY_PATH).is_file();
-
-    println!("Installed version : {installed_version}");
-    println!("Detected platform : Linux/{architecture}");
-    println!(
-        "Binary status     : {}",
-        if binary_installed {
-            "installed"
-        } else {
-            "not installed"
-        }
-    );
-    println!();
-
-    ui::info("Fetching Backhaul releases from GitHub...");
-
-    let releases = match github::list_releases() {
-        Ok(releases) => releases,
+    let mut repository = match github::Repository::parse(&config::configured_repository()) {
+        Ok(repository) => repository,
         Err(error) => {
-            ui::error(&format!("Could not fetch Backhaul releases: {error:#}"));
+            ui::clear_screen();
+            ui::draw_header();
+            ui::draw_section("UPDATE");
+            ui::error(&format!("The saved GitHub repository setting is invalid: {error:#}"));
+            ui::info("Run Backhaul GUI as root and use Change repository to correct it.");
             println!();
             ui::wait_for_enter()?;
             return Ok(());
         }
     };
 
-    if releases.is_empty() {
-        ui::warning("GitHub did not return any published releases.");
-        println!();
-        ui::wait_for_enter()?;
-        return Ok(());
-    }
-
-    let latest_stable_index = releases.iter().position(|release| !release.prerelease);
-
-    println!("Available releases:");
-    println!();
-
-    for (index, release) in releases.iter().enumerate() {
-        let compatible = github::asset_for_architecture(release, architecture).is_some();
-        let latest = latest_stable_index == Some(index);
-        let release_kind = if release.prerelease {
-            " [PRE-RELEASE]"
-        } else {
-            ""
+    loop {
+        let installed_version = config::installed_version();
+        let release_result = github::list_releases(&repository);
+        let (releases, fetch_error) = match release_result {
+            Ok(releases) => (Some(releases), None),
+            Err(error) => (None, Some(format!("Could not fetch releases: {error:#}"))),
         };
-        let latest_label = if latest { " [LATEST STABLE]" } else { "" };
-        let asset_label = if compatible {
-            format!("Linux/{architecture}")
-        } else {
-            "no compatible Linux asset".to_owned()
-        };
-        let title = release.name.as_deref().unwrap_or(&release.tag_name);
-        let date = release
-            .published_at
+
+        let latest_release = releases
             .as_deref()
-            .and_then(|value| value.get(0..10))
-            .unwrap_or("date unknown");
+            .and_then(github::latest_stable_release);
+        let latest_version = latest_release
+            .map(|release| release.tag_name.as_str())
+            .unwrap_or("unavailable");
 
-        println!(
-            " {:>2}) {:<14} {}{}{}",
-            index + 1,
-            release.tag_name,
-            title,
-            release_kind,
-            latest_label
+        ui::draw_update_menu(
+            &installed_version,
+            &repository.web_url(),
+            latest_version,
+            fetch_error.as_deref(),
         );
-        println!("     Published: {date} | Asset: {asset_label}");
-    }
 
-    println!();
-    println!("  0) Back");
-    println!();
-
-    let selected_index = loop {
-        let Some(input) = ui::prompt_line(&format!(
-            "Select a release to install [0-{}]: ",
-            releases.len()
-        ))?
-        else {
+        let Some(choice) = ui::prompt_choice_with_back(2)? else {
             return Ok(());
         };
 
-        match input.parse::<usize>() {
-            Ok(0) => return Ok(()),
-            Ok(value) if (1..=releases.len()).contains(&value) => break value - 1,
-            _ => ui::error("Invalid selection. Choose a listed release number or 0."),
-        }
-    };
+        match choice {
+            0 => return Ok(()),
+            1 => {
+                let Some(releases) = releases.as_deref() else {
+                    ui::error(fetch_error.as_deref().unwrap_or("GitHub releases are unavailable."));
+                    println!();
+                    ui::wait_for_enter()?;
+                    continue;
+                };
 
-    let selected_release = &releases[selected_index];
-    if github::asset_for_architecture(selected_release, architecture).is_none() {
-        ui::error(&format!(
-            "{} does not provide a compatible Linux/{architecture} archive.",
-            selected_release.tag_name
-        ));
-        println!();
-        ui::wait_for_enter()?;
-        return Ok(());
-    }
+                let Some(release) = github::latest_stable_release(releases).cloned() else {
+                    ui::error("The configured repository has no published stable release.");
+                    println!();
+                    ui::wait_for_enter()?;
+                    continue;
+                };
 
-    if binary_installed && installed_version == selected_release.tag_name {
-        ui::success(&format!(
-            "Backhaul {} is already installed.",
-            selected_release.tag_name
-        ));
-        println!();
-        ui::wait_for_enter()?;
-        return Ok(());
-    }
+                if github::asset_for_architecture(&release, architecture).is_none() {
+                    ui::error(&format!(
+                        "The latest stable release {} has no Linux/{architecture} asset.",
+                        release.tag_name
+                    ));
+                    println!();
+                    ui::wait_for_enter()?;
+                    continue;
+                }
 
-    println!();
-    let Some(confirmation) = ui::prompt_line(&format!(
-        "Install Backhaul {}? Existing tunnel TOML files will not be changed. [y/N]: ",
-        selected_release.tag_name
-    ))?
-    else {
-        return Ok(());
-    };
+                if installed_version == release.tag_name {
+                    ui::success(&format!(
+                        "Backhaul {} is already installed.",
+                        release.tag_name
+                    ));
+                    println!();
+                    ui::wait_for_enter()?;
+                    continue;
+                }
 
-    if !matches!(confirmation.as_str(), "y" | "Y" | "yes" | "YES" | "Yes") {
-        ui::warning("Installation cancelled.");
-        println!();
-        ui::wait_for_enter()?;
-        return Ok(());
-    }
+                println!();
+                let Some(confirmation) = ui::prompt_line(&format!(
+                    "Install latest release {} from {}? [y/N]: ",
+                    release.tag_name,
+                    repository.full_name()
+                ))? else {
+                    return Ok(());
+                };
 
-    if !system::is_root() {
-        ui::error("Installing into /opt/backhaul-manager requires root permissions.");
-        ui::info("Exit the program and run it with sudo, then choose Update again.");
-        println!();
-        ui::wait_for_enter()?;
-        return Ok(());
-    }
+                if !matches!(
+                    confirmation.as_str(),
+                    "y" | "Y" | "yes" | "YES" | "Yes"
+                ) {
+                    ui::warning("Update cancelled.");
+                    println!();
+                    ui::wait_for_enter()?;
+                    continue;
+                }
 
-    println!();
-    ui::info(&format!(
-        "Downloading and verifying {} for Linux/{architecture}...",
-        selected_release.tag_name
-    ));
+                if !system::is_root() {
+                    ui::error("Installing into /opt/backhaul-manager requires root permissions.");
+                    ui::info("Exit Backhaul GUI and run it with sudo to install the release.");
+                    println!();
+                    ui::wait_for_enter()?;
+                    continue;
+                }
 
-    match github::install_release(selected_release, architecture) {
-        Ok(binary_path) => {
-            ui::success(&format!(
-                "Backhaul {} was installed successfully.",
-                selected_release.tag_name
-            ));
-            println!("Binary: {}", binary_path.display());
+                println!();
+                ui::info(&format!(
+                    "Downloading and verifying {} for Linux/{architecture}...",
+                    release.tag_name
+                ));
 
-            let backup = std::path::Path::new(config::BIN_DIR).join("backhaul.previous");
-            if backup.is_file() {
-                println!("Previous binary backup: {}", backup.display());
+                match github::install_release(&release, &repository, architecture) {
+                    Ok(binary_path) => {
+                        ui::success(&format!(
+                            "Backhaul {} was installed successfully.",
+                            release.tag_name
+                        ));
+                        println!("Binary: {}", binary_path.display());
+
+                        let backup =
+                            std::path::Path::new(config::BIN_DIR).join("backhaul.previous");
+                        if backup.is_file() {
+                            println!("Previous binary backup: {}", backup.display());
+                        }
+
+                        ui::info(
+                            "Tunnel TOML files were not changed and running services were not restarted.",
+                        );
+                    }
+                    Err(error) => {
+                        ui::error(&format!("Backhaul installation failed: {error:#}"));
+                    }
+                }
+
+                println!();
+                ui::wait_for_enter()?;
             }
+            2 => {
+                println!();
+                let Some(input) = ui::prompt_line(
+                    "Enter GitHub repository (OWNER/REPOSITORY or URL), 0 to cancel: ",
+                )? else {
+                    return Ok(());
+                };
 
-            ui::info("Existing tunnel TOML files and systemd services were left unchanged.");
-        }
-        Err(error) => {
-            ui::error(&format!("Backhaul installation failed: {error:#}"));
-            ui::warning("The currently installed binary was preserved unless rollback itself reported an error.");
+                if input.is_empty() || input == "0" {
+                    continue;
+                }
+
+                let candidate = match github::Repository::parse(&input) {
+                    Ok(repository) => repository,
+                    Err(error) => {
+                        ui::error(&format!("Invalid repository: {error:#}"));
+                        println!();
+                        ui::wait_for_enter()?;
+                        continue;
+                    }
+                };
+
+                if candidate == repository {
+                    ui::info("This repository is already selected.");
+                    println!();
+                    ui::wait_for_enter()?;
+                    continue;
+                }
+
+                ui::info(&format!("Checking {}...", candidate.web_url()));
+
+                let candidate_releases = match github::list_releases(&candidate) {
+                    Ok(releases) => releases,
+                    Err(error) => {
+                        ui::error(&format!(
+                            "Could not access {}: {error:#}",
+                            candidate.full_name()
+                        ));
+                        ui::info("Only accessible public GitHub repositories can be selected.");
+                        println!();
+                        ui::wait_for_enter()?;
+                        continue;
+                    }
+                };
+
+                let Some(candidate_latest) =
+                    github::latest_stable_release(&candidate_releases)
+                else {
+                    ui::error("The selected repository has no published stable release.");
+                    println!();
+                    ui::wait_for_enter()?;
+                    continue;
+                };
+
+                if github::asset_for_architecture(candidate_latest, architecture).is_none() {
+                    ui::error(&format!(
+                        "Latest stable release {} does not provide a Linux/{architecture} Backhaul asset.",
+                        candidate_latest.tag_name
+                    ));
+                    println!();
+                    ui::wait_for_enter()?;
+                    continue;
+                }
+
+                if !system::is_root() {
+                    ui::error("Saving a system-wide repository requires root permissions.");
+                    ui::info("Exit Backhaul GUI and run it with sudo, then choose Change repository.");
+                    println!();
+                    ui::wait_for_enter()?;
+                    continue;
+                }
+
+                config::save_repository(&candidate.full_name())
+                    .with_context(|| "Failed to save the selected GitHub repository")?;
+                repository = candidate;
+
+                ui::success(&format!(
+                    "Repository changed to {}.",
+                    repository.web_url()
+                ));
+                ui::info(&format!(
+                    "Latest compatible release: {}",
+                    candidate_latest.tag_name
+                ));
+                println!();
+                ui::wait_for_enter()?;
+            }
+            _ => unreachable!("prompt_choice_with_back only returns 0..=2"),
         }
     }
-
-    println!();
-    ui::wait_for_enter()?;
-    Ok(())
 }

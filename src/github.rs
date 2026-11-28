@@ -13,10 +13,105 @@ use tempfile::{NamedTempFile, TempDir};
 
 use crate::{config, system};
 
-const RELEASES_URL: &str = "https://api.github.com/repos/Musixal/Backhaul/releases?per_page=30";
-const RELEASE_DOWNLOAD_PREFIX: &str = "https://github.com/Musixal/Backhaul/releases/download/";
+const RELEASES_API_PREFIX: &str = "https://api.github.com/repos/";
+const RELEASE_DOWNLOAD_PREFIX: &str = "https://github.com/";
 const MAX_ARCHIVE_SIZE: u64 = 128 * 1024 * 1024;
 const MAX_BINARY_SIZE: u64 = 96 * 1024 * 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Repository {
+    pub owner: String,
+    pub name: String,
+}
+
+impl Repository {
+    /// Accept either owner/repository or https://github.com/owner/repository.
+    /// Only public GitHub repositories are supported by this release manager.
+    pub fn parse(input: &str) -> Result<Self> {
+        let input = input.trim();
+        if input.is_empty() {
+            bail!("Repository cannot be empty");
+        }
+
+        let (owner, name) = if input.starts_with("https://") || input.starts_with("http://") {
+            let normalized = input.trim_end_matches('/');
+            let url = reqwest::Url::parse(normalized)
+                .context("Invalid GitHub repository URL")?;
+
+            if url.scheme() != "https"
+                || url.host_str() != Some("github.com")
+                || !url.username().is_empty()
+                || url.password().is_some()
+                || url.port().is_some()
+                || url.query().is_some()
+                || url.fragment().is_some()
+            {
+                bail!("Repository URL must use https://github.com/OWNER/REPOSITORY");
+            }
+
+            let segments: Vec<_> = url
+                .path_segments()
+                .context("Invalid GitHub repository URL path")?
+                .filter(|segment| !segment.is_empty())
+                .collect();
+
+            if segments.len() != 2 {
+                bail!("Repository URL must contain exactly an owner and repository name");
+            }
+
+            (segments[0], segments[1])
+        } else {
+            let shorthand = input.strip_prefix("github.com/").unwrap_or(input);
+            let segments: Vec<_> = shorthand.split('/').collect();
+            if segments.len() != 2 {
+                bail!("Enter repository as OWNER/REPOSITORY or a GitHub repository URL");
+            }
+            (segments[0], segments[1])
+        };
+
+        let name = name.strip_suffix(".git").unwrap_or(name);
+        if !valid_repository_component(owner) || !valid_repository_component(name) {
+            bail!("Repository owner or name contains unsupported characters");
+        }
+
+        Ok(Self {
+            owner: owner.to_owned(),
+            name: name.to_owned(),
+        })
+    }
+
+    pub fn full_name(&self) -> String {
+        format!("{}/{}", self.owner, self.name)
+    }
+
+    pub fn web_url(&self) -> String {
+        format!("https://github.com/{}", self.full_name())
+    }
+
+    fn releases_api_url(&self) -> String {
+        format!(
+            "{RELEASES_API_PREFIX}{}/releases?per_page=30",
+            self.full_name()
+        )
+    }
+
+    fn release_download_prefix(&self) -> String {
+        format!(
+            "{RELEASE_DOWNLOAD_PREFIX}{}/releases/download/",
+            self.full_name()
+        )
+    }
+}
+
+fn valid_repository_component(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 100
+        && value != "."
+        && value != ".."
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Release {
@@ -47,14 +142,19 @@ fn github_client() -> Result<reqwest::blocking::Client> {
         .context("Failed to create GitHub HTTP client")
 }
 
-/// Return published releases, newest first. Draft releases are never installable.
-pub fn list_releases() -> Result<Vec<Release>> {
+/// Return published releases in GitHub's newest-first order. Drafts are excluded.
+pub fn list_releases(repository: &Repository) -> Result<Vec<Release>> {
     let response = github_client()?
-        .get(RELEASES_URL)
+        .get(repository.releases_api_url())
         .header(reqwest::header::ACCEPT, "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
         .send()
-        .context("Failed to contact the Backhaul GitHub Releases API")?
+        .with_context(|| {
+            format!(
+                "Failed to contact GitHub Releases for {}",
+                repository.full_name()
+            )
+        })?
         .error_for_status()
         .context("GitHub Releases API returned an unsuccessful status")?;
 
@@ -64,6 +164,13 @@ pub fn list_releases() -> Result<Vec<Release>> {
 
     releases.retain(|release| !release.draft && !release.tag_name.trim().is_empty());
     Ok(releases)
+}
+
+/// The releases endpoint is newest-first; return its first non-draft stable release.
+pub fn latest_stable_release(releases: &[Release]) -> Option<&Release> {
+    releases
+        .iter()
+        .find(|release| !release.draft && !release.prerelease)
 }
 
 /// Find the exact Linux archive name supported by the current host architecture.
@@ -84,15 +191,23 @@ pub fn asset_for_architecture<'a>(
         .find(|asset| asset.name == expected_name)
 }
 
-fn validate_release_asset_url(url: &str) -> Result<()> {
-    if !url.starts_with(RELEASE_DOWNLOAD_PREFIX) {
-        bail!("Refusing an unexpected Backhaul release download URL");
+fn validate_release_asset_url(url: &str, repository: &Repository) -> Result<()> {
+    if !url.starts_with(&repository.release_download_prefix()) {
+        bail!(
+            "Refusing a release download URL outside the configured repository {}",
+            repository.full_name()
+        );
     }
     Ok(())
 }
 
-fn download_to_path(url: &str, destination: &Path, max_size: u64) -> Result<u64> {
-    validate_release_asset_url(url)?;
+fn download_to_path(
+    url: &str,
+    destination: &Path,
+    max_size: u64,
+    repository: &Repository,
+) -> Result<u64> {
+    validate_release_asset_url(url, repository)?;
 
     let response = github_client()?
         .get(url)
@@ -169,7 +284,12 @@ fn checksum_from_file(contents: &str, asset_name: &str) -> Result<String> {
     bail!("checksums.txt does not contain a SHA-256 entry for {asset_name}")
 }
 
-fn expected_sha256(release: &Release, asset: &ReleaseAsset, temp_dir: &TempDir) -> Result<String> {
+fn expected_sha256(
+    release: &Release,
+    asset: &ReleaseAsset,
+    temp_dir: &TempDir,
+    repository: &Repository,
+) -> Result<String> {
     if let Some(digest) = asset.digest.as_deref() {
         let (algorithm, value) = digest
             .split_once(':')
@@ -181,7 +301,7 @@ fn expected_sha256(release: &Release, asset: &ReleaseAsset, temp_dir: &TempDir) 
     }
 
     // Older GitHub releases may not expose the asset digest API field.
-    // In that case, verify against the checksums.txt asset from the same release.
+    // In that case, verify against that repository's checksums.txt asset.
     let checksums_asset = release
         .assets
         .iter()
@@ -193,6 +313,7 @@ fn expected_sha256(release: &Release, asset: &ReleaseAsset, temp_dir: &TempDir) 
         &checksums_asset.browser_download_url,
         &checksums_path,
         1024 * 1024,
+        repository,
     )?;
 
     let contents = fs::read_to_string(&checksums_path)
@@ -203,7 +324,11 @@ fn expected_sha256(release: &Release, asset: &ReleaseAsset, temp_dir: &TempDir) 
 /// Download, verify, extract, validate and atomically install one Backhaul release.
 /// This only replaces the shared Backhaul binary; it does not touch tunnel TOML files
 /// or restart any systemd service.
-pub fn install_release(release: &Release, architecture: &str) -> Result<PathBuf> {
+pub fn install_release(
+    release: &Release,
+    repository: &Repository,
+    architecture: &str,
+) -> Result<PathBuf> {
     if !system::is_root() {
         bail!(
             "Installing Backhaul requires root permissions. Exit and run Backhaul GUI with sudo."
@@ -214,13 +339,18 @@ pub fn install_release(release: &Release, architecture: &str) -> Result<PathBuf>
         .context("This release does not provide a Linux asset for the current architecture")?
         .clone();
 
-    validate_release_asset_url(&asset.browser_download_url)?;
+    validate_release_asset_url(&asset.browser_download_url, repository)?;
 
     let temp_dir =
         tempfile::tempdir().context("Could not create a temporary download directory")?;
     let archive_path = temp_dir.path().join(&asset.name);
 
-    download_to_path(&asset.browser_download_url, &archive_path, MAX_ARCHIVE_SIZE)?;
+    download_to_path(
+        &asset.browser_download_url,
+        &archive_path,
+        MAX_ARCHIVE_SIZE,
+        repository,
+    )?;
 
     if let Some(expected_size) = asset.size {
         let actual_size = fs::metadata(&archive_path)?.len();
@@ -231,7 +361,7 @@ pub fn install_release(release: &Release, architecture: &str) -> Result<PathBuf>
         }
     }
 
-    let expected_hash = expected_sha256(release, &asset, &temp_dir)?;
+    let expected_hash = expected_sha256(release, &asset, &temp_dir, repository)?;
     let actual_hash = sha256_file(&archive_path)?;
     if actual_hash != expected_hash {
         bail!(
@@ -339,7 +469,6 @@ fn install_binary_atomically(extracted_binary: &Path, version: &str) -> Result<P
     let backup_path = binary_dir.join("backhaul.previous");
     let had_previous_binary = binary_path.is_file();
 
-    // Stage the new binary on the same filesystem as the destination.
     let mut staged_binary = NamedTempFile::new_in(binary_dir)
         .context("Could not create a staging file beside the Backhaul binary")?;
     let mut source = File::open(extracted_binary)?;
@@ -350,7 +479,6 @@ fn install_binary_atomically(extracted_binary: &Path, version: &str) -> Result<P
         .set_permissions(fs::Permissions::from_mode(0o755))?;
     staged_binary.as_file().sync_all()?;
 
-    // Keep one backup of the previous shared binary before replacing it.
     if had_previous_binary {
         let mut staged_backup =
             NamedTempFile::new_in(binary_dir).context("Could not create a backup staging file")?;
@@ -366,7 +494,6 @@ fn install_binary_atomically(extracted_binary: &Path, version: &str) -> Result<P
             .context("Could not save the previous Backhaul binary")?;
     }
 
-    // Prepare version metadata before changing the live executable.
     let mut staged_version = NamedTempFile::new_in(install_dir)
         .context("Could not create a version metadata staging file")?;
     writeln!(staged_version, "{version}")?;
@@ -381,7 +508,6 @@ fn install_binary_atomically(extracted_binary: &Path, version: &str) -> Result<P
         .persist(version_path)
         .map_err(|error| error.error)
     {
-        // Keep binary and version metadata consistent if the metadata rename fails.
         let rollback_result = if had_previous_binary {
             let mut rollback = NamedTempFile::new_in(binary_dir)?;
             let mut backup = File::open(&backup_path)?;
@@ -406,8 +532,6 @@ fn install_binary_atomically(extracted_binary: &Path, version: &str) -> Result<P
         return Err(error).context("Could not update the installed Backhaul version metadata");
     }
 
-    // Keep the install directory referenced to make the intended layout explicit.
-    let _ = install_dir;
     Ok(binary_path.to_path_buf())
 }
 
@@ -415,6 +539,7 @@ fn install_binary_atomically(extracted_binary: &Path, version: &str) -> Result<P
 mod tests {
     use super::{
         asset_for_architecture, checksum_from_file, validate_sha256, Release, ReleaseAsset,
+        Repository,
     };
 
     fn sample_release() -> Release {
@@ -448,19 +573,34 @@ mod tests {
     }
 
     #[test]
+    fn parses_repository_shorthand_and_git_urls() {
+        let shorthand = Repository::parse("Musixal/Backhaul").unwrap();
+        assert_eq!(shorthand.full_name(), "Musixal/Backhaul");
+
+        let url = Repository::parse("https://github.com/example/backhaul-fork.git/").unwrap();
+        assert_eq!(url.full_name(), "example/backhaul-fork");
+    }
+
+    #[test]
+    fn rejects_non_github_or_nested_repository_urls() {
+        assert!(Repository::parse("http://github.com/owner/repo").is_err());
+        assert!(Repository::parse("https://github.com.evil.test/owner/repo").is_err());
+        assert!(Repository::parse("https://github.com/owner/repo/releases").is_err());
+        assert!(Repository::parse("../owner/repo").is_err());
+    }
+
+    #[test]
     fn selects_exact_linux_asset_for_amd64() {
-        let release = sample_release();
         assert_eq!(
-            asset_for_architecture(&release, "amd64").map(|asset| asset.name.as_str()),
+            asset_for_architecture(&sample_release(), "amd64").map(|asset| asset.name.as_str()),
             Some("backhaul_linux_amd64.tar.gz")
         );
     }
 
     #[test]
     fn selects_exact_linux_asset_for_arm64() {
-        let release = sample_release();
         assert_eq!(
-            asset_for_architecture(&release, "arm64").map(|asset| asset.name.as_str()),
+            asset_for_architecture(&sample_release(), "arm64").map(|asset| asset.name.as_str()),
             Some("backhaul_linux_arm64.tar.gz")
         );
     }

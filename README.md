@@ -49,23 +49,22 @@ Windows is explicitly reported as **in development**; this project is currently 
 
 ## Backhaul binary Update
 
-The main-menu **Update** entry now provides a working release manager for the shared Backhaul executable:
+The main-menu **Update** entry uses a compact menu matching the C-Tunnel-style reference:
 
-- Fetches the latest 30 published releases from the official GitHub Releases API (drafts are excluded).
-- Labels pre-releases and identifies the latest stable release.
-- Lists the available version tags and whether a compatible Linux asset exists for the host.
-- Supports the official Linux asset names for `amd64` and `arm64`.
-- Downloads the selected archive to a temporary directory.
-- Verifies SHA-256 using the GitHub asset digest; for older releases without an API digest, it uses that release's `checksums.txt`. It refuses installation when no trusted SHA-256 value is available.
-- Validates archive size, the `backhaul` archive entry, ELF format, and ELF machine architecture.
-- Installs the verified executable atomically at `/opt/backhaul-manager/bin/backhaul`.
-- Keeps the previous shared binary at `/opt/backhaul-manager/bin/backhaul.previous` and updates the installed version metadata.
+- **Installed:** the version recorded by Backhaul GUI.
+- **Repository:** the selected upstream GitHub repository.
+- **Latest on GitHub:** the newest published stable release.
+- **1) Update now:** downloads and installs the latest stable compatible Linux release.
+- **2) Change repository:** switches the upstream to another compatible public GitHub repository.
+- **0:** returns to the main menu.
 
-Viewing releases does not require root. Installing into `/opt/backhaul-manager` requires root, so launch Backhaul GUI with `sudo` before selecting Update when you intend to install a release.
+The default upstream is `Musixal/Backhaul`. Change repository accepts either `OWNER/REPOSITORY` or `https://github.com/OWNER/REPOSITORY`. The candidate repository is checked for accessible published releases and a compatible `backhaul_linux_amd64.tar.gz` or `backhaul_linux_arm64.tar.gz` asset before it is saved.
 
-The updater does **not** modify tunnel TOML files or restart systemd services. Existing processes keep running; newly started services use the newly installed binary. A user-facing manual rollback option is not implemented yet.
+The selected repository is stored system-wide at `/opt/backhaul-manager/repository`; changing it therefore requires root. Browsing the Update menu and checking the latest version do not require root. Installing a Backhaul release requires root.
 
-This updates the **Backhaul executable**, not the Backhaul GUI application itself.
+The selected release archive is verified using the GitHub asset SHA-256 digest or that release's `checksums.txt`. The archive, extracted executable, and ELF architecture are validated before the shared binary is atomically installed at `/opt/backhaul-manager/bin/backhaul`. The previous binary is kept at `/opt/backhaul-manager/bin/backhaul.previous`.
+
+The updater does **not** modify tunnel TOML files or restart systemd services. This updates the **Backhaul executable**, not the Backhaul GUI application itself. Only public GitHub repositories using the Backhaul release asset naming convention are currently supported.
 
 ## Manual Build
 
@@ -98,4 +97,4 @@ Root is not required just to open the menu. Privileged operations must check per
 - [x] Safe shared-binary replacement with previous-binary backup and version-metadata rollback
 - [ ] User-facing manual rollback from the previous-binary backup
 
-Create Iran, Create Kharej, and Manage Tunnels remain placeholders. The Update entry now lists official Backhaul releases and can install a selected compatible Linux release when run with root permissions.
+Create Iran, Create Kharej, and Manage Tunnels remain placeholders. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved.
