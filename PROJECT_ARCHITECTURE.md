@@ -152,7 +152,7 @@ The downloader accepts only the configured repository's own GitHub release-downl
 
 Before installation, the manager checks reported asset size (when supplied), SHA-256 digest, gzip/tar archive validity and size limits, the regular `backhaul` archive entry, Linux ELF magic, little-endian format, and CPU machine type.
 
-The verified executable is staged in the destination directory and atomically moved to `/opt/backhaul-manager/bin/backhaul`. The previous executable is preserved at `/opt/backhaul-manager/bin/backhaul.previous`. Version metadata records both the installed tag and its source repository, so a repository switch is not mistaken for an already-installed version even when tags match. Metadata is written atomically; if metadata replacement fails, the binary is rolled back to the previous copy. Installation requires root; release browsing does not.
+The verified executable is staged in the destination directory and atomically moved to `/opt/backhaul-manager/bin/backhaul`. The previous executable is preserved at `/opt/backhaul-manager/bin/backhaul.previous`. Version metadata records both the installed tag and its source repository, so a repository switch is not mistaken for an already-installed version even when tags match. Metadata is written atomically with root-only write access and read access for regular users; if metadata replacement fails, the binary is rolled back to the previous copy. Installation requires root; release browsing does not.
 
 The updater does not modify TOML files or restart systemd services. Running processes continue using their already-loaded executable; newly started services use the updated shared binary. A user-facing manual rollback action remains future work.
 

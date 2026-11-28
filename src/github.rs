@@ -505,6 +505,9 @@ fn install_binary_atomically(
         .context("Could not create a version metadata staging file")?;
     writeln!(staged_version, "{version}")?;
     writeln!(staged_version, "{repository}")?;
+    staged_version
+        .as_file()
+        .set_permissions(fs::Permissions::from_mode(0o644))?;
     staged_version.as_file().sync_all()?;
 
     staged_binary

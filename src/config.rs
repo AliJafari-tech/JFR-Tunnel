@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use std::{io::Write, path::Path};
+use std::{io::Write, os::unix::fs::PermissionsExt, path::Path};
 use tempfile::NamedTempFile;
 
 pub const INSTALL_DIR: &str = "/opt/backhaul-manager";
@@ -48,6 +48,9 @@ pub fn save_repository(repository: &str) -> Result<()> {
     let mut staged = NamedTempFile::new_in(install_dir)
         .context("Could not create a repository settings staging file")?;
     writeln!(staged, "{repository}")?;
+    staged
+        .as_file()
+        .set_permissions(std::fs::Permissions::from_mode(0o644))?;
     staged.as_file().sync_all()?;
 
     staged
