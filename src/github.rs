@@ -373,7 +373,11 @@ pub fn install_release(
     extract_backhaul_binary(&archive_path, &extracted_binary)?;
     validate_linux_elf(&extracted_binary, architecture)?;
 
-    install_binary_atomically(&extracted_binary, &release.tag_name, &repository.full_name())
+    install_binary_atomically(
+        &extracted_binary,
+        &release.tag_name,
+        &repository.full_name(),
+    )
 }
 
 fn extract_backhaul_binary(archive_path: &Path, destination: &Path) -> Result<()> {
