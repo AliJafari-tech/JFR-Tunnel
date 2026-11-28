@@ -90,11 +90,12 @@ Root is not required just to open the menu. Privileged operations must check per
 - [x] CI workflow for formatting, tests, and release build
 - [x] Linux Quick Build script with remote `curl | bash` support
 - [x] GitHub Release listing, version selection, Linux architecture matching, SHA-256/ELF validation, and atomic shared-binary installation
-- [ ] Create Iran workflow and TOML generation
-- [ ] Create Kharej workflow and TOML generation
+- [x] Create Iran / Create Kharej navigation: Direct vs Reverse, reverse network layers, and Backhaul transport chooser under Layer 4
+- [ ] Backhaul configuration wizard and TOML generation
+- [ ] Direct tunnel implementation and non-Backhaul reverse tunnel engines
 - [ ] systemd unit creation and management
 - [ ] Tunnel listing, status, logs, edit, and delete
 - [x] Safe shared-binary replacement with previous-binary backup and version-metadata rollback
 - [ ] User-facing manual rollback from the previous-binary backup
 
-Create Iran, Create Kharej, and Manage Tunnels remain placeholders. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved.
+Create Iran and Create Kharej now provide staged Direct/Reverse tunnel navigation. Direct mode and non-Backhaul reverse tunnel engines are marked in development; Layer 4 exposes the documented Backhaul transport choices. The Backhaul configuration wizard and TOML generation are not implemented yet. Manage Tunnels remains a placeholder. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved.

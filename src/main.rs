@@ -5,6 +5,7 @@ mod menu;
 mod system;
 mod systemd;
 mod tunnels;
+mod tunnel_menu;
 mod ui;
 mod updater;
 

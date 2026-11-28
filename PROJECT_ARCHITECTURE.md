@@ -108,7 +108,34 @@ WantedBy=multi-user.target
 
 Use absolute paths. Validate tunnel names before deriving paths/unit names. Never allow slash, traversal segments, whitespace, or shell metacharacters in a tunnel name. Confirm the upstream process behavior before choosing systemd's service type and restart policy.
 
-## 6. Tunnel roles and workflows
+## 6. Tunnel creation hierarchy
+
+Both Create Iran and Create Kharej use the same staged navigation model:
+
+```text
+Create Iran / Create Kharej
+└── Tunnel mode
+    ├── Direct (in development)
+    └── Reverse
+        └── Tunnel layer
+            ├── Layer 4
+            │   └── Backhaul
+            │       └── Transport: tcp, tcpmux, ws, wss, wsmux, wssmux, udp
+            ├── Gaming
+            │   └── game-udp, game-fec, game-dub, game-dtls, game-kcp
+            ├── Stealth
+            │   └── stealth-tcp, stealth-ws, faketcp, icmp
+            ├── L3 Kernel
+            │   └── xgre, xgre-ip, 6to4, ipip, gre
+            └── UDP-Crypt
+                └── wg-stealth, rudp-fec
+```
+
+The menus are navigation/catalogue scaffolding. Direct mode and non-Backhaul reverse families are shown as in development; selecting them must not create files or services. Layer 4 currently leads to the Backhaul transport chooser. The currently documented Backhaul transport values are `tcp`, `tcpmux`, `ws`, `wss`, `wsmux`, `wssmux`, and `udp`. The Backhaul configuration wizard and TOML generation are a separate next stage; do not guess its fields or write a partial configuration.
+
+Back navigation is hierarchical: 0 from a transport/protocol menu returns to the layer chooser; 0 from the layer chooser returns to the mode chooser; 0 from the mode chooser returns to the main menu.
+
+## 7. Tunnel roles and workflows
 
 The product has two setup flows:
 - **Create Iran**: configure the Iran-side tunnel.
@@ -116,7 +143,7 @@ The product has two setup flows:
 
 These are workflows, not separate executables. Their exact role mapping and TOML configuration values must follow the Backhaul schema and the owner's instructions. Do not infer server/client behavior from the menu labels alone.
 
-## 7. Target source layout
+## 8. Target source layout
 
 The current source is intentionally small. Grow it toward this layout as behavior is implemented:
 
@@ -135,7 +162,7 @@ src/
 
 Keep presentation, domain logic, GitHub access, filesystem changes, and systemd operations separated. Add modules only when there is a concrete implementation need.
 
-## 8. GitHub Release Manager
+## 9. GitHub Release Manager
 
 The manager uses a configurable public GitHub repository. The default is `Musixal/Backhaul`; the selected repository is stored at `/opt/backhaul-manager/repository`. The Change repository action accepts `OWNER/REPOSITORY` or `https://github.com/OWNER/REPOSITORY`, validates that it is a GitHub HTTPS URL or shorthand, checks the repository's published releases, and only saves repositories whose latest stable release contains a compatible Backhaul Linux asset. Saving the system-wide setting requires root.
 
@@ -158,7 +185,7 @@ The updater does not modify TOML files or restart systemd services. Running proc
 
 Only public repositories with the expected Backhaul release asset naming convention are supported. Private repository authentication is not implemented.
 
-## 9. Update semantics
+## 10. Update semantics
 
 The main-menu **Update** action uses this user flow:
 - Display Installed, Repository, and Latest on GitHub in the reference layout.
@@ -182,7 +209,7 @@ Still planned:
 - Optional configurable release pagination and richer download progress.
 - Clear post-update guidance about restarting selected services when the owner decides that should be offered.
 
-## 10. Manage Tunnels (planned)
+## 11. Manage Tunnels (planned)
 
 The tunnel inventory should be derived from managed TOML files and correlated with systemd state.
 
@@ -197,7 +224,7 @@ Likely operations (the owner will specify exact menu structure):
 
 Deleting a tunnel must never remove the shared Backhaul binary. All operations must be scoped to the selected tunnel.
 
-## 11. Reliability and security
+## 12. Reliability and security
 
 - Validate all user-controlled names and paths.
 - Use `std::process::Command` with argument arrays; never concatenate untrusted input into shell commands.
@@ -211,7 +238,7 @@ Deleting a tunnel must never remove the shared Backhaul binary. All operations m
 - Treat downloaded archives as untrusted until validated.
 - Distinguish preview from actual system mutation.
 
-## 12. Testing strategy
+## 13. Testing strategy
 
 Add tests for:
 - Menu ordering, numbering, and action dispatch.
@@ -225,7 +252,7 @@ Add tests for:
 
 Use small wrappers or dependency injection around filesystem, HTTP, and systemctl so tests can run without modifying the host.
 
-## 13. Quick build and platform support
+## 14. Quick build and platform support
 
 Linux is the only active development, testing, and release target. Windows is explicitly **in development**, but is not currently supported and is not a development focus. macOS and other operating systems are outside the current scope.
 
@@ -246,7 +273,7 @@ The script must:
 
 Do not add Windows build support as part of routine work. The script must not attempt Windows compilation or imply Windows is supported.
 
-## 14. Roadmap
+## 15. Roadmap
 
 1. [x] Stabilize the classic CLI and menu.
 2. [x] Implement GitHub release listing, compatible asset selection, download, validation, and shared-binary installation.
@@ -259,12 +286,13 @@ Do not add Windows build support as part of routine work. The script must not at
 
 Do not mark a feature complete until code and tests exist.
 
-## 15. Current implementation status
+## 16. Current implementation status
 
 Implemented in this repository:
 - Linux-only quick-build script with Rust toolchain bootstrap, tests, and optimized release build.
 - Explicit platform policy: Linux is the development focus; Windows is in development and not a focus.
 - Classic numbered terminal menu with the five requested entries.
+- Create Iran / Create Kharej navigation: Direct vs Reverse, reverse network-layer catalogue, and Backhaul transport selection under Layer 4.
 - Data-driven menu list and automatic numbering.
 - Standard line input/output for copy/paste compatibility.
 - ANSI presentation with `NO_COLOR` support.
@@ -279,7 +307,8 @@ Implemented in this repository:
 - CI formatting check, tests, and release build all pass on the current main branch.
 
 Not yet implemented:
-- Create Iran / Create Kharej workflows and TOML generation.
+- Backhaul configuration wizard, TOML generation, and systemd service creation.
+- Direct tunnel implementation and non-Backhaul reverse tunnel engines.
 - systemd unit installation and actual systemctl controls.
 - Tunnel discovery, status, logs, edit, and delete.
 - User-facing manual rollback from the previous-binary backup.
@@ -287,7 +316,7 @@ Not yet implemented:
 
 The Update action is operational for the shared Backhaul binary. Create Iran, Create Kharej, and Manage Tunnels remain placeholders. Do not represent planned operations as implemented.
 
-## 16. Instructions for future AI agents
+## 17. Instructions for future AI agents
 
 1. Read this document before editing.
 2. Inspect the current repository and current branch; do not assume earlier chat summaries match the code.

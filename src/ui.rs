@@ -206,6 +206,24 @@ pub fn error(message: &str) {
     println!("{}", paint(&format!("[-] {message}"), RED));
 }
 
+pub fn draw_menu_footer() {
+    println!();
+    draw_rule();
+    println!();
+}
+
+pub fn show_stage_message(title: &str, description: &str, status: &str) -> Result<()> {
+    clear_screen();
+    draw_header();
+    draw_section(title);
+    info(description);
+    println!();
+    warning(status);
+    println!();
+    draw_menu_footer();
+    wait_for_enter()
+}
+
 pub fn show_placeholder(title: &str, description: &str) -> Result<()> {
     clear_screen();
     draw_header();
