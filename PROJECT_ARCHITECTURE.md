@@ -211,15 +211,24 @@ Use small wrappers or dependency injection around filesystem, HTTP, and systemct
 
 ## 13. Quick build and platform support
 
-The repository-level `quick-build.sh` is the supported one-command build entry point for Linux. It must:
+Linux is the only active development, testing, and release target. Windows is explicitly **in development**, but is not currently supported and is not a development focus. macOS and other operating systems are outside the current scope.
+
+The repository-level `quick-build.sh` supports two modes:
+
+1. **Local mode:** run `./quick-build.sh` from a cloned repository. It builds from that checkout and leaves the binary at `target/release/backhaul-gui`.
+2. **Remote one-line mode:** run `curl -fsSL https://raw.githubusercontent.com/AliJafari-tech/backhaul-gui/main/quick-build.sh | bash` from any directory. The script downloads the current `main` source archive to a temporary directory, builds it, copies the resulting binary to `./backhaul-gui` in the caller's current directory, and removes its temporary source directory.
+
+The script must:
 - Reject non-Linux operating systems with a clear message.
 - Detect and display the host CPU architecture.
 - Reuse an existing Rust/Cargo toolchain when available.
-- If Rust/Cargo is missing, bootstrap the stable toolchain for the current user using the official Rustup installer (no sudo and no OS package-manager assumptions).
-- Run formatting checks when rustfmt is available, run `cargo test --all-targets`, and run `cargo build --release`.
+- If Rust/Cargo is missing, bootstrap the stable Rust toolchain for the current user using the official Rustup installer (no sudo and no OS package-manager assumptions).
+- Run formatting checks when rustfmt is available or can be installed through rustup.
+- Run `cargo test --all-targets` and `cargo build --release`.
 - Report the final binary path and fail immediately when a required build step fails.
+- Never invoke Cargo through sudo or install OS packages implicitly.
 
-Do not add Windows build support as part of routine work. Windows may be marked “in development” in documentation, but Linux remains the only engineering focus. The script must not attempt Windows compilation or imply Windows is supported.
+Do not add Windows build support as part of routine work. The script must not attempt Windows compilation or imply Windows is supported.
 
 ## 14. Roadmap
 

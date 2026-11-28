@@ -12,7 +12,7 @@ The interface takes inspiration from the numbered terminal interaction style of 
 4. Update
 5. Exit
 
-The main menu is data-driven. To add a future top-level option, add a `MenuItem` and matching `MenuAction` in `src/menu.rs`, then add its handler in `src/app.rs`. Menu numbers and the accepted input range are generated automatically. Keep future options above Exit. Do not display speculative or fake options.
+The main menu is data-driven. To add a future top-level option, add a `MenuItem` and matching `MenuAction`, then add its handler. Menu numbers and the accepted input range are generated automatically. Keep future options above Exit. Do not display speculative or fake options.
 
 ## Core architecture rules
 
@@ -27,39 +27,29 @@ See [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) for the architecture, saf
 
 ## Platform support
 
-- **Linux:** The only active development, testing, and release target. The quick-build script is designed for common Linux distributions and builds for the host architecture.
-- **Windows:** In development. It is not a current supported build target and is not a development focus.
+- **Linux:** The only active development, testing, and release target. Quick Build supports Linux distributions on architectures supported by the installed Rust toolchain.
+- **Windows:** In development. It is not currently supported and is not a development focus.
 - **macOS and other operating systems:** Outside the current project scope.
-
-## Requirements
-
-- A Linux distribution with Bash.
-- Internet access for the initial Rust toolchain installation (when Rust is missing) and Cargo dependency downloads.
-- `curl` or `wget` only when the script needs to bootstrap Rust. They are not needed when a working Rust toolchain is already installed.
 
 ## Quick Build (Linux)
 
-From the repository directory, run this single command:
+Run this one-line command from any directory:
 
 ```bash
-./quick-build.sh
+curl -fsSL https://raw.githubusercontent.com/AliJafari-tech/backhaul-gui/main/quick-build.sh | bash
 ```
 
-The script detects the Linux architecture, checks for Rust/Cargo, installs the stable Rust toolchain into the current user's home directory through the official Rustup installer if needed, checks formatting when `rustfmt` is available, runs all-target tests, and creates the optimized release binary.
+Quick Build downloads the latest build script and the current `main` source snapshot, detects the Linux architecture, checks for Rust/Cargo, installs the stable Rust toolchain for the current user through the official Rustup installer if needed, runs formatting checks (when available), runs all-target tests, and builds the optimized release binary.
 
-The script does not use `sudo` and does not install OS packages. Run it as your normal user. If Rust is already installed, the existing toolchain is used.
+When invoked through the command above, the resulting executable is saved as `./backhaul-gui` in the directory where the command was run. When invoked locally from a cloned repository with `./quick-build.sh`, the executable is saved at `target/release/backhaul-gui`.
 
-Expected output:
+The script does not use `sudo` and does not install OS packages. Run it as your normal user. It requires `curl` or `wget` to download source/toolchain components if needed.
 
-```text
-target/release/backhaul-gui
-```
-
-Windows is explicitly reported as **in development** by the script; this project is currently focused on Linux.
+Windows is explicitly reported as **in development**; this project is currently focused on Linux.
 
 ## Manual Build
 
-If Rust and Cargo are already installed:
+If Rust and Cargo are already installed, run these commands from the repository directory:
 
 ```bash
 cargo fmt --all -- --check
@@ -79,6 +69,7 @@ Root is not required just to open the menu. Privileged operations must check per
 - [x] Basic architecture, release metadata model, and tunnel/service naming primitives
 - [x] Architecture and handoff documentation
 - [x] CI workflow for formatting, tests, and release build
+- [x] Linux Quick Build script with remote `curl | bash` support
 - [ ] GitHub Release selection, asset validation, download, and binary installation
 - [ ] Create Iran workflow and TOML generation
 - [ ] Create Kharej workflow and TOML generation
