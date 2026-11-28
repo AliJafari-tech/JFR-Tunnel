@@ -305,7 +305,7 @@ Implemented in this repository:
 - System-wide repository setting at `/opt/backhaul-manager/repository`; alternate repositories are validated before saving.
 - Update menu browsing does not require root, while changing the system-wide repository or installing requires root.
 - CI formatting check, tests, and release build all pass on the current main branch.
-- Versioned release build script writes Linux x86_64/aarch64 binary artifacts and SHA-256 files to `release/v<version>/`.
+- Versioned release build script writes Linux x86_64/aarch64 binaries and SHA-256 files to `release/v<version>/`, and a source-only snapshot to `versions/v<version>/source/`. Git metadata, build output, and release binaries are excluded from source snapshots. Existing version snapshots are not overwritten.
 - GitHub tag workflow checks the tag against `Cargo.toml`, runs formatting/tests/release build, and publishes a Linux x86_64 binary plus checksum.
 - Manage Tunnels discovers valid managed TOML files, shows role and systemd load/active/enabled states, and supports start/stop/restart/enable/disable plus the latest 50 journal entries.
 
