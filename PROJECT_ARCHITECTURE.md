@@ -131,7 +131,7 @@ Create Iran / Create Kharej
                 └── wg-stealth, rudp-fec
 ```
 
-The menus are navigation/catalogue scaffolding. Direct mode and non-Backhaul reverse families are shown as in development; selecting them must not create files or services. Layer 4 currently leads to the Backhaul transport chooser. The currently documented Backhaul transport values are `tcp`, `tcpmux`, `ws`, `wss`, `wsmux`, `wssmux`, and `udp`. The Backhaul configuration wizard and TOML generation are a separate next stage; do not guess its fields or write a partial configuration.
+Direct mode and non-Backhaul reverse families are shown as in development; selecting them must not create files or services. Layer 4 leads to a Backhaul configuration wizard. The supported transports are `tcp`, `tcpmux`, `ws`, `wss`, `wsmux`, `wssmux`, and `udp`. Configuration generation targets the current installed release schema (v0.7.2): Iran maps to `[server]`, Kharej maps to `[client]`. The wizard asks for the role-specific address, shared token, server forwarding rules, and existing server TLS certificate/key paths for WSS/WSSMUX. It writes only these required fields and lets Backhaul apply its documented defaults to other fields. After preview and confirmation, it writes the TOML, installs `backhaul-<name>.service`, and enables/starts it. Existing files are not overwritten. Failed activation triggers best-effort disable/stop and removes files created by that attempt. Creation requires root and the shared Backhaul binary. The schema version is intentionally aligned with the updater's current default release; recheck upstream schema if that default changes.
 
 Back navigation is hierarchical: 0 from a transport/protocol menu returns to the layer chooser; 0 from the layer chooser returns to the mode chooser; 0 from the mode chooser returns to the main menu.
 
@@ -292,7 +292,7 @@ Implemented in this repository:
 - Linux-only quick-build script with Rust toolchain bootstrap, tests, and optimized release build.
 - Explicit platform policy: Linux is the development focus; Windows is in development and not a focus.
 - Classic numbered terminal menu with the five requested entries.
-- Create Iran / Create Kharej navigation: Direct vs Reverse, reverse network-layer catalogue, and Backhaul transport selection under Layer 4.
+- Create Iran / Create Kharej navigation: Direct vs Reverse, reverse network-layer catalogue, and Backhaul Layer 4 wizard for seven transports. Iran creates Server config; Kharej creates Client config. Confirmed creation writes an independent TOML and enables/starts its named systemd service.
 - Data-driven menu list and automatic numbering.
 - Standard line input/output for copy/paste compatibility.
 - ANSI presentation with `NO_COLOR` support.
@@ -305,16 +305,16 @@ Implemented in this repository:
 - System-wide repository setting at `/opt/backhaul-manager/repository`; alternate repositories are validated before saving.
 - Update menu browsing does not require root, while changing the system-wide repository or installing requires root.
 - CI formatting check, tests, and release build all pass on the current main branch.
+- Versioned release build script writes Linux x86_64/aarch64 binary artifacts and SHA-256 files to `release/v<version>/`.
+- GitHub tag workflow checks the tag against `Cargo.toml`, runs formatting/tests/release build, and publishes a Linux x86_64 binary plus checksum.
 
 Not yet implemented:
-- Backhaul configuration wizard, TOML generation, and systemd service creation.
 - Direct tunnel implementation and non-Backhaul reverse tunnel engines.
-- systemd unit installation and actual systemctl controls.
-- Tunnel discovery, status, logs, edit, and delete.
+- Tunnel inventory, status, logs, editing, deletion, and systemctl controls.
 - User-facing manual rollback from the previous-binary backup.
 - Published Backhaul GUI release binaries.
 
-The Update action is operational for the shared Backhaul binary. Create Iran, Create Kharej, and Manage Tunnels remain placeholders. Do not represent planned operations as implemented.
+The Update action is operational for the shared Backhaul binary. Create Iran and Create Kharej support Backhaul Reverse Layer 4; their Direct and other reverse-family paths remain in development. Manage Tunnels remains a placeholder.
 
 ## 17. Instructions for future AI agents
 
@@ -323,6 +323,6 @@ The Update action is operational for the shared Backhaul binary. Create Iran, Cr
 3. Preserve the classic numbered CLI UX and copy/paste behavior.
 4. Keep the five current menu entries and their order unless the owner requests a change.
 5. Preserve the one-shared-binary / many-TOML / many-systemd-units invariant.
-6. Do not invent Create Iran/Create Kharej fields or tunnel topology; obtain the owner's specifications.
+6. Keep Backhaul fields aligned with the schema of the updater's default release; do not infer networking behavior beyond that schema.
 7. Run `cargo fmt --all`, `cargo test --all-targets`, and `cargo build --release` where tooling is available. Report exactly what was run.
 8. Update this document whenever architecture or status changes.

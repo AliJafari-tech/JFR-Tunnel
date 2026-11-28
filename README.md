@@ -25,6 +25,12 @@ The main menu is data-driven. To add a future top-level option, add a `MenuItem`
 
 See [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) for the architecture, safety requirements, roadmap, and AI handoff instructions.
 
+## Create a Backhaul Layer 4 tunnel
+
+The Reverse → Layer 4 flow uses the Backhaul v0.7.2 configuration schema. **Create Iran** writes a `[server]` config; **Create Kharej** writes a `[client]` config. The CLI asks for the endpoint address and shared token, and asks for documented forwarding rules on the server. WSS/WSSMUX server setup also asks for existing TLS certificate and key paths. After showing the role and destination paths, it asks before writing the TOML and enabling/starting `backhaul-<name>.service`.
+
+This operation requires root and the shared Backhaul binary to be installed. Each service invokes that shared binary with its own config file. Direct and the other reverse families remain in development.
+
 ## Platform support
 
 - **Linux:** The only active development, testing, and release target. Quick Build supports Linux distributions on architectures supported by the installed Rust toolchain.
@@ -44,6 +50,10 @@ Quick Build downloads the latest build script and the current `main` source snap
 When invoked through the command above, the resulting executable is saved as `./backhaul-gui` in the directory where the command was run. When invoked locally from a cloned repository with `./quick-build.sh`, the executable is saved at `target/release/backhaul-gui`.
 
 The script does not use `sudo` and does not install OS packages. Run it as your normal user. It requires `curl` or `wget` to download source/toolchain components if needed.
+
+## Versioned release builds
+
+The application version is stored in `Cargo.toml`. Run `./release.sh` on Linux to check formatting, run all tests, build the optimized binary, and place the versioned executable plus its SHA-256 file under `release/v<version>/`. Push a matching version tag such as `v0.2.0` to run the GitHub release workflow, which publishes the Linux x86_64 binary and checksum as release assets.
 
 Windows is explicitly reported as **in development**; this project is currently focused on Linux.
 
@@ -77,7 +87,7 @@ cargo build --release
 ./target/release/backhaul-gui
 ```
 
-Root is not required just to open the menu. Privileged operations must check permissions only when those operations are implemented. Do not run Cargo as root.
+Root is not required just to open the menu. Tunnel creation and other system-wide operations check for root when needed. Do not run Cargo as root.
 
 ## Current implementation status
 
@@ -90,12 +100,13 @@ Root is not required just to open the menu. Privileged operations must check per
 - [x] CI workflow for formatting, tests, and release build
 - [x] Linux Quick Build script with remote `curl | bash` support
 - [x] GitHub Release listing, version selection, Linux architecture matching, SHA-256/ELF validation, and atomic shared-binary installation
-- [x] Create Iran / Create Kharej navigation: Direct vs Reverse, reverse network layers, and Backhaul transport chooser under Layer 4
-- [ ] Backhaul configuration wizard and TOML generation
+- [x] Create Iran / Create Kharej navigation: Direct vs Reverse and reverse network layers
+- [x] Backhaul Layer 4 wizard and TOML generation for the seven supported transports
+- [x] Independent systemd unit creation and enable/start for confirmed Backhaul tunnels
 - [ ] Direct tunnel implementation and non-Backhaul reverse tunnel engines
-- [ ] systemd unit creation and management
 - [ ] Tunnel listing, status, logs, edit, and delete
 - [x] Safe shared-binary replacement with previous-binary backup and version-metadata rollback
 - [ ] User-facing manual rollback from the previous-binary backup
+- [x] Versioned Linux release build directory and GitHub tag release workflow
 
-Create Iran and Create Kharej now provide staged Direct/Reverse tunnel navigation. Direct mode and non-Backhaul reverse tunnel engines are marked in development; Layer 4 exposes the documented Backhaul transport choices. The Backhaul configuration wizard and TOML generation are not implemented yet. Manage Tunnels remains a placeholder. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved.
+Create Iran and Create Kharej support Backhaul Reverse Layer 4. Direct mode and non-Backhaul reverse tunnel engines remain in development. Manage Tunnels remains a placeholder. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved. The current application version is 0.2.0.

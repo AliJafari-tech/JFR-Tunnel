@@ -1,5 +1,6 @@
 mod app;
 mod config;
+mod create_backhaul;
 mod github;
 mod menu;
 mod system;

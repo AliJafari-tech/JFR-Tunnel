@@ -3,8 +3,8 @@ use anyhow::Result;
 use crate::{
     menu::{self, MenuAction},
     tunnel_menu::{
-        layer_title, protocols_for_layer, BackhaulTransport, MenuOption, ReverseLayer, TunnelMode,
-        TunnelSide, BACKHAUL_TRANSPORT_OPTIONS, MODE_OPTIONS, REVERSE_LAYER_OPTIONS,
+        layer_title, protocols_for_layer, MenuOption, ReverseLayer, TunnelMode, TunnelSide,
+        BACKHAUL_TRANSPORT_OPTIONS, MODE_OPTIONS, REVERSE_LAYER_OPTIONS,
     },
     ui, updater,
 };
@@ -113,24 +113,7 @@ impl App {
                 return Ok(());
             };
 
-            let transport_name = match transport {
-                BackhaulTransport::Tcp => "TCP",
-                BackhaulTransport::TcpMux => "TCPMUX",
-                BackhaulTransport::Ws => "WS",
-                BackhaulTransport::Wss => "WSS",
-                BackhaulTransport::WsMux => "WSMUX",
-                BackhaulTransport::WssMux => "WSSMUX",
-                BackhaulTransport::Udp => "UDP",
-            };
-
-            ui::show_stage_message(
-                &format!("CREATE {} / REVERSE / LAYER 4 / BACKHAUL", side.label()),
-                &format!(
-                    "Selected Backhaul transport: {transport_name} (transport = \"{}\").\nThe next step will collect the tunnel settings and generate the TOML configuration.",
-                    crate::tunnel_menu::transport_name(transport)
-                ),
-                "BACKHAUL CONFIGURATION WIZARD IS THE NEXT IMPLEMENTATION STEP",
-            )?;
+            crate::create_backhaul::run(side, transport)?;
         }
     }
 
