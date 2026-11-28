@@ -10,7 +10,9 @@ pub fn run() -> Result<()> {
             ui::clear_screen();
             ui::draw_header();
             ui::draw_section("UPDATE");
-            ui::error(&format!("The saved GitHub repository setting is invalid: {error:#}"));
+            ui::error(&format!(
+                "The saved GitHub repository setting is invalid: {error:#}"
+            ));
             ui::info("Run Backhaul GUI as root and use Change repository to correct it.");
             println!();
             ui::wait_for_enter()?;
@@ -26,9 +28,7 @@ pub fn run() -> Result<()> {
             Err(error) => (None, Some(format!("Could not fetch releases: {error:#}"))),
         };
 
-        let latest_release = releases
-            .as_deref()
-            .and_then(github::latest_stable_release);
+        let latest_release = releases.as_deref().and_then(github::latest_stable_release);
         let latest_version = latest_release
             .map(|release| release.tag_name.as_str())
             .unwrap_or("unavailable");
@@ -48,7 +48,11 @@ pub fn run() -> Result<()> {
             0 => return Ok(()),
             1 => {
                 let Some(releases) = releases.as_deref() else {
-                    ui::error(fetch_error.as_deref().unwrap_or("GitHub releases are unavailable."));
+                    ui::error(
+                        fetch_error
+                            .as_deref()
+                            .unwrap_or("GitHub releases are unavailable."),
+                    );
                     println!();
                     ui::wait_for_enter()?;
                     continue;
@@ -86,14 +90,12 @@ pub fn run() -> Result<()> {
                     "Install latest release {} from {}? [y/N]: ",
                     release.tag_name,
                     repository.full_name()
-                ))? else {
+                ))?
+                else {
                     return Ok(());
                 };
 
-                if !matches!(
-                    confirmation.as_str(),
-                    "y" | "Y" | "yes" | "YES" | "Yes"
-                ) {
+                if !matches!(confirmation.as_str(), "y" | "Y" | "yes" | "YES" | "Yes") {
                     ui::warning("Update cancelled.");
                     println!();
                     ui::wait_for_enter()?;
@@ -144,7 +146,8 @@ pub fn run() -> Result<()> {
                 println!();
                 let Some(input) = ui::prompt_line(
                     "Enter GitHub repository (OWNER/REPOSITORY or URL), 0 to cancel: ",
-                )? else {
+                )?
+                else {
                     return Ok(());
                 };
 
@@ -185,8 +188,7 @@ pub fn run() -> Result<()> {
                     }
                 };
 
-                let Some(candidate_latest) =
-                    github::latest_stable_release(&candidate_releases)
+                let Some(candidate_latest) = github::latest_stable_release(&candidate_releases)
                 else {
                     ui::error("The selected repository has no published stable release.");
                     println!();
@@ -206,7 +208,9 @@ pub fn run() -> Result<()> {
 
                 if !system::is_root() {
                     ui::error("Saving a system-wide repository requires root permissions.");
-                    ui::info("Exit Backhaul GUI and run it with sudo, then choose Change repository.");
+                    ui::info(
+                        "Exit Backhaul GUI and run it with sudo, then choose Change repository.",
+                    );
                     println!();
                     ui::wait_for_enter()?;
                     continue;
@@ -216,10 +220,7 @@ pub fn run() -> Result<()> {
                     .with_context(|| "Failed to save the selected GitHub repository")?;
                 repository = candidate;
 
-                ui::success(&format!(
-                    "Repository changed to {}.",
-                    repository.web_url()
-                ));
+                ui::success(&format!("Repository changed to {}.", repository.web_url()));
                 ui::info(&format!(
                     "Latest compatible release: {}",
                     candidate_latest.tag_name

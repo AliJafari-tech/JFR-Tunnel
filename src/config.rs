@@ -1,8 +1,5 @@
 use anyhow::{Context, Result};
-use std::{
-    io::Write,
-    path::Path,
-};
+use std::{io::Write, path::Path};
 use tempfile::NamedTempFile;
 
 pub const INSTALL_DIR: &str = "/opt/backhaul-manager";

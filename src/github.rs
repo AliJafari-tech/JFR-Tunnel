@@ -35,8 +35,7 @@ impl Repository {
 
         let (owner, name) = if input.starts_with("https://") || input.starts_with("http://") {
             let normalized = input.trim_end_matches('/');
-            let url = reqwest::Url::parse(normalized)
-                .context("Invalid GitHub repository URL")?;
+            let url = reqwest::Url::parse(normalized).context("Invalid GitHub repository URL")?;
 
             if url.scheme() != "https"
                 || url.host_str() != Some("github.com")

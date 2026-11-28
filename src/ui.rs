@@ -60,7 +60,10 @@ pub fn draw_header() {
     );
     println!(
         "{}",
-        paint("GitHub: https://github.com/AliJafari-tech/backhaul-gui", GRAY)
+        paint(
+            "GitHub: https://github.com/AliJafari-tech/backhaul-gui",
+            GRAY
+        )
     );
     println!();
 
@@ -140,9 +143,7 @@ pub fn menu_item(number: usize, label: &str, description: &str) {
 
 pub fn prompt_choice_with_back(max: usize) -> Result<Option<usize>> {
     loop {
-        let Some(input) = prompt_line(&format!(
-            "Enter your choice (0 to go back) [0]: "
-        ))? else {
+        let Some(input) = prompt_line(&format!("Enter your choice (0 to go back) [0]: "))? else {
             return Ok(None);
         };
 
