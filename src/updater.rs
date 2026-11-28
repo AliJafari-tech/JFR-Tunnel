@@ -75,7 +75,9 @@ pub fn run() -> Result<()> {
                     continue;
                 }
 
-                if installed_version == release.tag_name {
+                if installed_version == release.tag_name
+                    && config::installed_repository() == repository.full_name()
+                {
                     ui::success(&format!(
                         "Backhaul {} is already installed.",
                         release.tag_name

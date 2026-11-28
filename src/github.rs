@@ -373,7 +373,7 @@ pub fn install_release(
     extract_backhaul_binary(&archive_path, &extracted_binary)?;
     validate_linux_elf(&extracted_binary, architecture)?;
 
-    install_binary_atomically(&extracted_binary, &release.tag_name)
+    install_binary_atomically(&extracted_binary, &release.tag_name, &repository.full_name())
 }
 
 fn extract_backhaul_binary(archive_path: &Path, destination: &Path) -> Result<()> {
@@ -455,7 +455,11 @@ fn validate_linux_elf(path: &Path, architecture: &str) -> Result<()> {
     Ok(())
 }
 
-fn install_binary_atomically(extracted_binary: &Path, version: &str) -> Result<PathBuf> {
+fn install_binary_atomically(
+    extracted_binary: &Path,
+    version: &str,
+    repository: &str,
+) -> Result<PathBuf> {
     use std::os::unix::fs::PermissionsExt;
 
     let install_dir = Path::new(config::INSTALL_DIR);
@@ -496,6 +500,7 @@ fn install_binary_atomically(extracted_binary: &Path, version: &str) -> Result<P
     let mut staged_version = NamedTempFile::new_in(install_dir)
         .context("Could not create a version metadata staging file")?;
     writeln!(staged_version, "{version}")?;
+    writeln!(staged_version, "{repository}")?;
     staged_version.as_file().sync_all()?;
 
     staged_binary

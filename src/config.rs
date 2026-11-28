@@ -13,10 +13,19 @@ pub const DEFAULT_REPOSITORY: &str = "Musixal/Backhaul";
 
 pub fn installed_version() -> String {
     std::fs::read_to_string(VERSION_PATH)
-        .map(|value| value.trim().to_owned())
         .ok()
+        .and_then(|value| value.lines().next().map(str::trim).map(str::to_owned))
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| "not installed".to_owned())
+}
+
+/// Repository from which the installed shared binary was downloaded.
+/// Older installations may not have this second metadata line.
+pub fn installed_repository() -> String {
+    std::fs::read_to_string(VERSION_PATH)
+        .ok()
+        .and_then(|value| value.lines().nth(1).map(str::trim).map(str::to_owned))
+        .unwrap_or_default()
 }
 
 /// Read the configured upstream repository. The official Backhaul repository is

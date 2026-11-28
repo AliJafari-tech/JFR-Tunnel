@@ -62,7 +62,7 @@ The default upstream is `Musixal/Backhaul`. Change repository accepts either `OW
 
 The selected repository is stored system-wide at `/opt/backhaul-manager/repository`; changing it therefore requires root. Browsing the Update menu and checking the latest version do not require root. Installing a Backhaul release requires root.
 
-The selected release archive is verified using the GitHub asset SHA-256 digest or that release's `checksums.txt`. The archive, extracted executable, and ELF architecture are validated before the shared binary is atomically installed at `/opt/backhaul-manager/bin/backhaul`. The previous binary is kept at `/opt/backhaul-manager/bin/backhaul.previous`.
+The selected release archive is verified using the GitHub asset SHA-256 digest or that release's `checksums.txt`. The archive, extracted executable, and ELF architecture are validated before the shared binary is atomically installed at `/opt/backhaul-manager/bin/backhaul`. The previous binary is kept at `/opt/backhaul-manager/bin/backhaul.previous`. The version metadata records both the installed tag and its source repository, so switching to another repository with the same tag still triggers an update.
 
 The updater does **not** modify tunnel TOML files or restart systemd services. This updates the **Backhaul executable**, not the Backhaul GUI application itself. Only public GitHub repositories using the Backhaul release asset naming convention are currently supported.
 
