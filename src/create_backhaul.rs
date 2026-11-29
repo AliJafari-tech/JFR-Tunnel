@@ -1,5 +1,7 @@
 use anyhow::{Context, Result};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use flate2::{write::GzEncoder, Compression};
+use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, File},
     io::{Read, Write},
@@ -12,6 +14,17 @@ use tar::{Builder as TarBuilder, Header as TarHeader};
 use tempfile::NamedTempFile;
 
 const FIRST_SUGGESTED_PORT: u16 = 31_460;
+const IMPORT_LINK_PREFIX: &str = "jfr-tunnel://";
+
+#[derive(Debug, Serialize, Deserialize)]
+struct ImportLink {
+    version: u8,
+    name: String,
+    remote_addr: String,
+    transport: String,
+    token: String,
+    preset: String,
+}
 
 use crate::{
     config, system, systemd,
@@ -41,12 +54,23 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         return Ok(());
     }
 
+    let imported = if side == TunnelSide::Kharej {
+        prompt_import_link()?
+    } else {
+        None
+    };
     let role = match side {
         TunnelSide::Iran => "server",
         TunnelSide::Kharej => "client",
     };
-    let Some(name) = prompt_required("Tunnel name (lowercase letters, digits, hyphens): ")? else {
-        return Ok(());
+    let name = if let Some(link) = &imported {
+        link.name.clone()
+    } else {
+        let Some(name) = prompt_required("Tunnel name (lowercase letters, digits, hyphens): ")?
+        else {
+            return Ok(());
+        };
+        name
     };
     if systemd::service_name(&name).is_err() {
         ui::error(
@@ -56,8 +80,22 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         return Ok(());
     }
 
-    let Some(address) = prompt_address(role, crate::tunnel_menu::transport_name(transport))? else {
-        return Ok(());
+    let address = if let Some(link) = &imported {
+        if link.transport != crate::tunnel_menu::transport_name(transport) {
+            ui::error(&format!(
+                "This link uses {}; select that transport and import the link again.",
+                link.transport
+            ));
+            ui::wait_for_enter()?;
+            return Ok(());
+        }
+        link.remote_addr.clone()
+    } else {
+        let Some(address) = prompt_address(role, crate::tunnel_menu::transport_name(transport))?
+        else {
+            return Ok(());
+        };
+        address
     };
     let public_host = if role == "server" {
         let Some(host) = prompt_public_host()? else {
@@ -68,9 +106,14 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         None
     };
 
-    let Some(token_input) = ui::prompt_line("Shared authentication token (Enter to generate): ")?
-    else {
-        return Ok(());
+    let token_input = if let Some(link) = &imported {
+        link.token.clone()
+    } else {
+        let Some(token) = ui::prompt_line("Shared authentication token (Enter to generate): ")?
+        else {
+            return Ok(());
+        };
+        token
     };
     let token = if token_input.is_empty() {
         let token = generate_token()?;
@@ -84,8 +127,13 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         token_input
     };
 
-    let Some(preset) = prompt_preset()? else {
-        return Ok(());
+    let preset = if let Some(link) = &imported {
+        Preset::parse(&link.preset).context("Imported link has an unsupported preset")?
+    } else {
+        let Some(preset) = prompt_preset()? else {
+            return Ok(());
+        };
+        preset
     };
     let mut ports = Vec::new();
     if role == "server" {
@@ -169,6 +217,18 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
             preset,
         )
     });
+    let import_link = if let (Some(remote_addr), Some(_)) = (&client_endpoint, &client_config) {
+        Some(encode_import_link(&ImportLink {
+            version: 1,
+            name: name.clone(),
+            remote_addr: remote_addr.clone(),
+            transport: crate::tunnel_menu::transport_name(transport).to_owned(),
+            token: token.clone(),
+            preset: preset.name().to_owned(),
+        })?)
+    } else {
+        None
+    };
     println!();
     ui::info(&format!(
         "Role: {role}; transport: {}; preset: {}",
@@ -252,7 +312,14 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
     ui::info(&format!("Config: {}", config_path.display()));
     if client_config.is_some() {
         ui::success(&format!("Kharej client bundle: {}", bundle_path.display()));
-        ui::info("Copy this bundle to Kharej, extract it, then run install.sh as root.");
+        ui::info(
+            "On Kharej choose Create Kharej, select the same transport, then paste the setup link.",
+        );
+    }
+    if let Some(link) = &import_link {
+        ui::draw_section("SETUP KHAREJ IMPORT LINK — COPY THIS LINE");
+        println!("{link}");
+        ui::warning("This link contains the shared token. Keep it private.");
     }
     ui::wait_for_enter()?;
     Ok(())
@@ -420,6 +487,57 @@ fn parse_public_ipv4(value: &str) -> Option<Ipv4Addr> {
     value.trim().parse().ok()
 }
 
+fn prompt_import_link() -> Result<Option<ImportLink>> {
+    ui::draw_section("SETUP KHAREJ");
+    ui::info("Paste the jfr-tunnel:// link from Iran, or press Enter for manual setup.");
+    loop {
+        let Some(input) = ui::prompt_line("Iran setup link: ")? else {
+            return Ok(None);
+        };
+        if input.is_empty() {
+            return Ok(None);
+        }
+        match decode_import_link(&input) {
+            Ok(link) => return Ok(Some(link)),
+            Err(error) => ui::error(&format!("Invalid Jafar Tunnel link: {error:#}")),
+        }
+    }
+}
+
+fn encode_import_link(link: &ImportLink) -> Result<String> {
+    let payload = serde_json::to_vec(link)?;
+    Ok(format!(
+        "{IMPORT_LINK_PREFIX}{}",
+        URL_SAFE_NO_PAD.encode(payload)
+    ))
+}
+
+fn decode_import_link(value: &str) -> Result<ImportLink> {
+    let encoded = value
+        .trim()
+        .strip_prefix(IMPORT_LINK_PREFIX)
+        .context("expected jfr-tunnel:// prefix")?;
+    anyhow::ensure!(encoded.len() <= 16_384, "link is too long");
+    let payload = URL_SAFE_NO_PAD.decode(encoded)?;
+    let link: ImportLink = serde_json::from_slice(&payload)?;
+    anyhow::ensure!(link.version == 1, "unsupported link version");
+    anyhow::ensure!(
+        systemd::service_name(&link.name).is_ok(),
+        "invalid tunnel name"
+    );
+    anyhow::ensure!(
+        normalize_host_port(&link.remote_addr).as_deref() == Some(link.remote_addr.as_str()),
+        "invalid Iran endpoint"
+    );
+    anyhow::ensure!(
+        ["tcp", "tcpmux", "ws", "wss", "wsmux", "wssmux", "udp"].contains(&link.transport.as_str()),
+        "unsupported transport"
+    );
+    anyhow::ensure!(Preset::parse(&link.preset).is_some(), "unsupported preset");
+    anyhow::ensure!(!link.token.is_empty(), "missing authentication token");
+    Ok(link)
+}
+
 fn first_available_port(
     start: u16,
     mut is_in_use: impl FnMut(u16) -> Result<bool>,
@@ -537,6 +655,16 @@ impl Preset {
             Self::Fast => "fast",
             Self::Aggressive => "aggressive",
             Self::UltraSpeed => "ultraspeed",
+        }
+    }
+
+    fn parse(value: &str) -> Option<Self> {
+        match value {
+            "eco" => Some(Self::Eco),
+            "fast" => Some(Self::Fast),
+            "aggressive" => Some(Self::Aggressive),
+            "ultraspeed" => Some(Self::UltraSpeed),
+            _ => None,
         }
     }
 }
@@ -802,8 +930,9 @@ fn write_new(path: &Path, contents: &[u8], mode: u32) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{
-        create_client_bundle, first_available_port, host_port, normalize_host_port,
-        parse_public_ipv4, quote, render_config, valid_port_rule, Preset,
+        create_client_bundle, decode_import_link, encode_import_link, first_available_port,
+        host_port, normalize_host_port, parse_public_ipv4, quote, render_config, valid_port_rule,
+        ImportLink, Preset,
     };
     use flate2::read::GzDecoder;
     use std::{
@@ -874,6 +1003,26 @@ mod tests {
         );
         assert_eq!(parse_public_ipv4("2001:db8::1"), None);
         assert_eq!(parse_public_ipv4("address: 203.0.113.10"), None);
+    }
+
+    #[test]
+    fn setup_link_round_trips_and_rejects_invalid_payloads() {
+        let link = ImportLink {
+            version: 1,
+            name: "iran-edge".into(),
+            remote_addr: "[2001:db8::10]:31460".into(),
+            transport: "tcp".into(),
+            token: "private-token".into(),
+            preset: "fast".into(),
+        };
+        let encoded = encode_import_link(&link).unwrap();
+        assert!(encoded.starts_with("jfr-tunnel://"));
+        assert_eq!(
+            decode_import_link(&encoded).unwrap().remote_addr,
+            link.remote_addr
+        );
+        assert!(decode_import_link("jfr-tunnel://not-valid!").is_err());
+        assert!(decode_import_link("https://example.com").is_err());
     }
 
     #[test]
