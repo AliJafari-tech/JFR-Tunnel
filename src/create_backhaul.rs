@@ -3,12 +3,15 @@ use flate2::{write::GzEncoder, Compression};
 use std::{
     fs::{self, File},
     io::{Read, Write},
-    net::IpAddr,
+    net::{IpAddr, Ipv4Addr},
     os::unix::fs::PermissionsExt,
     path::Path,
+    process::Command,
 };
 use tar::{Builder as TarBuilder, Header as TarHeader};
 use tempfile::NamedTempFile;
+
+const FIRST_SUGGESTED_PORT: u16 = 31_460;
 
 use crate::{
     config, system, systemd,
@@ -269,7 +272,11 @@ fn prompt_address(role: &str, transport: &str) -> Result<Option<String>> {
     }
 
     ui::draw_section("LISTEN ADDRESS");
-    ui::menu_item(1, "All interfaces", "IPv4 + IPv6 wildcard ([::])");
+    ui::menu_item(
+        1,
+        "All interfaces",
+        "Wildcard [::]; detect Iran public IPv4 for Kharej",
+    );
     ui::menu_item(2, "Specific address", "bind to one IP or hostname");
     let Some(choice) = ui::prompt_choice(2)? else {
         return Ok(None);
@@ -288,19 +295,56 @@ fn prompt_address(role: &str, transport: &str) -> Result<Option<String>> {
         host.trim_matches(['[', ']']).to_owned()
     };
 
+    let mut suggested_port = first_available_port(FIRST_SUGGESTED_PORT, |port| {
+        server_port_in_use(port, transport)
+    })?;
+    if let Some(port) = suggested_port {
+        ui::info(&format!("First available suggested port: {port}"));
+    } else {
+        ui::warning("No free port remains from 31460 upward; enter a port manually.");
+    }
     loop {
-        let Some(port) = ui::prompt_line("Listen port (1-65535): ")? else {
+        let prompt = match suggested_port {
+            Some(port) => format!("Listen port (1-65535, Enter for {port}): "),
+            None => "Listen port (1-65535): ".to_owned(),
+        };
+        let Some(input) = ui::prompt_line(&prompt)? else {
             return Ok(None);
         };
-        if !valid_port(&port) {
-            ui::error("Enter a port from 1 to 65535.");
-            continue;
-        }
-        let port_number = port.parse::<u16>()?;
-        if server_port_in_use(port_number, transport)? {
+        let port = if input.is_empty() {
+            match suggested_port {
+                Some(port) => port,
+                None => {
+                    ui::error("No suggested port is available; enter a port manually.");
+                    continue;
+                }
+            }
+        } else {
+            match input.parse::<u16>() {
+                Ok(port) if port > 0 => port,
+                _ => {
+                    ui::error("Enter a port from 1 to 65535, or press Enter for the suggestion.");
+                    continue;
+                }
+            }
+        };
+        if server_port_in_use(port, transport)? {
             ui::error(&format!(
                 "Port {port} is already used by a local listener or managed tunnel."
             ));
+            suggested_port = match port.checked_add(1) {
+                Some(next_start) => {
+                    first_available_port(next_start.max(FIRST_SUGGESTED_PORT), |candidate| {
+                        server_port_in_use(candidate, transport)
+                    })?
+                }
+                None => None,
+            };
+            if let Some(next) = suggested_port {
+                ui::info(&format!("Next available suggested port: {next}"));
+            } else {
+                ui::warning("No free port remains from 31460 upward; enter a port manually.");
+            }
             continue;
         }
         let host = if host.contains(':') {
@@ -313,11 +357,33 @@ fn prompt_address(role: &str, transport: &str) -> Result<Option<String>> {
 }
 
 fn prompt_public_host() -> Result<Option<String>> {
+    let detected_ipv4 = detect_public_ipv4();
+    if let Some(address) = detected_ipv4 {
+        ui::info(&format!("Detected Iran public IPv4: {address}"));
+    } else {
+        ui::warning("Could not detect a public IPv4 automatically; enter an address manually.");
+    }
+
     loop {
-        let Some(host) =
-            ui::prompt_line("Iran public address reachable from Kharej (IPv4, IPv6, or domain): ")?
-        else {
+        let prompt = match detected_ipv4 {
+            Some(address) => {
+                format!("Iran public address (IPv4, IPv6, or domain; Enter for {address}): ")
+            }
+            None => {
+                "Iran public address reachable from Kharej (IPv4, IPv6, or domain): ".to_owned()
+            }
+        };
+        let Some(input) = ui::prompt_line(&prompt)? else {
             return Ok(None);
+        };
+        let host = if input.is_empty() {
+            if let Some(address) = detected_ipv4 {
+                return Ok(Some(address.to_string()));
+            }
+            ui::error("Automatic IPv4 detection failed; enter the address manually.");
+            continue;
+        } else {
+            input
         };
         let host = host
             .strip_prefix('[')
@@ -329,6 +395,41 @@ fn prompt_public_host() -> Result<Option<String>> {
         }
         ui::error("Enter a valid IPv4 address, IPv6 address, or domain name.");
     }
+}
+
+fn detect_public_ipv4() -> Option<Ipv4Addr> {
+    let output = Command::new("curl")
+        .args([
+            "--ipv4",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--max-time",
+            "5",
+            "https://api.ipify.org",
+        ])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    parse_public_ipv4(std::str::from_utf8(&output.stdout).ok()?)
+}
+
+fn parse_public_ipv4(value: &str) -> Option<Ipv4Addr> {
+    value.trim().parse().ok()
+}
+
+fn first_available_port(
+    start: u16,
+    mut is_in_use: impl FnMut(u16) -> Result<bool>,
+) -> Result<Option<u16>> {
+    for port in start..=u16::MAX {
+        if !is_in_use(port)? {
+            return Ok(Some(port));
+        }
+    }
+    Ok(None)
 }
 
 fn host_port(host: &str, port: u16) -> String {
@@ -701,8 +802,8 @@ fn write_new(path: &Path, contents: &[u8], mode: u32) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{
-        create_client_bundle, host_port, normalize_host_port, quote, render_config,
-        valid_port_rule, Preset,
+        create_client_bundle, first_available_port, host_port, normalize_host_port,
+        parse_public_ipv4, quote, render_config, valid_port_rule, Preset,
     };
     use flate2::read::GzDecoder;
     use std::{
@@ -754,6 +855,25 @@ mod tests {
         assert_eq!(host_port("203.0.113.10", 3080), "203.0.113.10:3080");
         assert_eq!(host_port("iran.example.com", 3080), "iran.example.com:3080");
         assert_eq!(host_port("2001:db8::10", 3080), "[2001:db8::10]:3080");
+    }
+
+    #[test]
+    fn suggests_first_unoccupied_port_from_requested_start() {
+        let suggestion = first_available_port(31_460, |port| Ok(port < 31_463)).unwrap();
+        assert_eq!(suggestion, Some(31_463));
+
+        let no_port = first_available_port(u16::MAX, |_| Ok(true)).unwrap();
+        assert_eq!(no_port, None);
+    }
+
+    #[test]
+    fn parses_only_a_public_ipv4_response() {
+        assert_eq!(
+            parse_public_ipv4(" 203.0.113.10\n"),
+            Some("203.0.113.10".parse().unwrap())
+        );
+        assert_eq!(parse_public_ipv4("2001:db8::1"), None);
+        assert_eq!(parse_public_ipv4("address: 203.0.113.10"), None);
     }
 
     #[test]
