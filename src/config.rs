@@ -6,6 +6,7 @@ pub const INSTALL_DIR: &str = "/opt/jafar-tunnel";
 pub const BIN_DIR: &str = "/opt/jafar-tunnel/bin";
 pub const BINARY_PATH: &str = "/opt/jafar-tunnel/bin/jafar-tunnel";
 pub const CONFIG_DIR: &str = "/opt/jafar-tunnel/configs";
+pub const BUNDLE_DIR: &str = "/opt/jafar-tunnel/bundles";
 pub const SYSTEMD_DIR: &str = "/etc/systemd/system";
 pub const VERSION_PATH: &str = "/opt/jafar-tunnel/version";
 pub const REPOSITORY_PATH: &str = "/opt/jafar-tunnel/repository";

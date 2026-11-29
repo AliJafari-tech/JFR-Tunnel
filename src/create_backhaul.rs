@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use flate2::{write::GzEncoder, Compression};
 use std::{
     fs::{self, File},
     io::{Read, Write},
@@ -6,6 +7,7 @@ use std::{
     os::unix::fs::PermissionsExt,
     path::Path,
 };
+use tar::{Builder as TarBuilder, Header as TarHeader};
 use tempfile::NamedTempFile;
 
 use crate::{
@@ -54,6 +56,14 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
     let Some(address) = prompt_address(role, crate::tunnel_menu::transport_name(transport))? else {
         return Ok(());
     };
+    let public_host = if role == "server" {
+        let Some(host) = prompt_public_host()? else {
+            return Ok(());
+        };
+        Some(host)
+    } else {
+        None
+    };
 
     let Some(token_input) = ui::prompt_line("Shared authentication token (Enter to generate): ")?
     else {
@@ -61,9 +71,11 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
     };
     let token = if token_input.is_empty() {
         let token = generate_token()?;
-        ui::info(&format!(
-            "Generated shared token (copy this to the peer): {token}"
-        ));
+        if role == "server" {
+            ui::info("Generated token is saved in the private Kharej client bundle.");
+        } else {
+            ui::info(&format!("Generated shared token: {token}"));
+        }
         token
     } else {
         token_input
@@ -118,8 +130,10 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
     let config_path = Path::new(config::CONFIG_DIR).join(format!("{name}.toml"));
     let unit_name = systemd::service_name(&name)?;
     let unit_path = Path::new(config::SYSTEMD_DIR).join(&unit_name);
-    if config_path.exists() || unit_path.exists() {
-        ui::error("A config or service with that name already exists; existing files were left unchanged.");
+    let bundle_path = Path::new(config::BUNDLE_DIR).join(format!("{name}-client.tar.gz"));
+    if config_path.exists() || unit_path.exists() || (public_host.is_some() && bundle_path.exists())
+    {
+        ui::error("A config, service, or client bundle with that name already exists; existing files were left unchanged.");
         ui::wait_for_enter()?;
         return Ok(());
     }
@@ -133,6 +147,25 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         tls_paths.as_ref(),
         preset,
     );
+    let client_endpoint = public_host
+        .as_ref()
+        .map(|host| {
+            address_port(&address)
+                .map(|port| host_port(host, port))
+                .context("Server listen address has no valid port")
+        })
+        .transpose()?;
+    let client_config = client_endpoint.as_ref().map(|remote_addr| {
+        render_config(
+            "client",
+            remote_addr,
+            crate::tunnel_menu::transport_name(transport),
+            &token,
+            &[],
+            None,
+            preset,
+        )
+    });
     println!();
     ui::info(&format!(
         "Role: {role}; transport: {}; preset: {}",
@@ -140,14 +173,23 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         preset.name()
     ));
     ui::info(&format!("Endpoint: {address}"));
+    if let Some(client_endpoint) = &client_endpoint {
+        ui::info(&format!("Kharej connects to: {client_endpoint}"));
+    }
     if role == "server" && ports.is_empty() {
         ui::info("Forwarding rules: none (can be configured later)");
     }
     ui::info(&format!("Config: {}", config_path.display()));
     ui::info(&format!("Service: {unit_name}"));
-    let Some(confirm) =
-        ui::prompt_line("Create config and enable/start this service now? [Y/n]: ")?
-    else {
+    if client_config.is_some() {
+        ui::info(&format!("Kharej client bundle: {}", bundle_path.display()));
+    }
+    let confirm_prompt = if client_config.is_some() {
+        "Create server config, start this service, and generate the Kharej client bundle? [Y/n]: "
+    } else {
+        "Create config and enable/start this service now? [Y/n]: "
+    };
+    let Some(confirm) = ui::prompt_line(confirm_prompt)? else {
         return Ok(());
     };
     if !confirm.is_empty() && !matches!(confirm.as_str(), "y" | "Y" | "yes" | "YES" | "Yes") {
@@ -160,10 +202,33 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         .context("Could not create the tunnel config directory")?;
     std::fs::create_dir_all(config::SYSTEMD_DIR)
         .context("Could not access the systemd unit directory")?;
-    write_new(&config_path, toml.as_bytes(), 0o600)?;
-    let unit = systemd::unit_contents(&name, config_path.to_str().context("Invalid config path")?)?;
+    if let Some(client_config) = client_config.as_deref() {
+        if let Err(error) =
+            create_client_bundle(&name, client_config, Path::new(config::BUNDLE_DIR))
+        {
+            ui::error(&format!(
+                "Could not create the Kharej client bundle: {error:#}"
+            ));
+            ui::wait_for_enter()?;
+            return Ok(());
+        }
+    }
+    if let Err(error) = write_new(&config_path, toml.as_bytes(), 0o600) {
+        let _ = std::fs::remove_file(&bundle_path);
+        return Err(error);
+    }
+    let unit =
+        match systemd::unit_contents(&name, config_path.to_str().context("Invalid config path")?) {
+            Ok(unit) => unit,
+            Err(error) => {
+                let _ = std::fs::remove_file(&config_path);
+                let _ = std::fs::remove_file(&bundle_path);
+                return Err(error);
+            }
+        };
     if let Err(error) = write_new(&unit_path, unit.as_bytes(), 0o644) {
         let _ = std::fs::remove_file(&config_path);
+        let _ = std::fs::remove_file(&bundle_path);
         ui::error(&format!("Could not install the service unit: {error:#}"));
         ui::wait_for_enter()?;
         return Ok(());
@@ -172,6 +237,7 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         systemd::disable_and_stop(&unit_name);
         let _ = std::fs::remove_file(&unit_path);
         let _ = std::fs::remove_file(&config_path);
+        let _ = std::fs::remove_file(&bundle_path);
         ui::error(&format!("Could not activate the tunnel service: {error:#}"));
         ui::info("The newly created service, config, and unit were rolled back.");
         ui::wait_for_enter()?;
@@ -181,6 +247,10 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         "Tunnel {name} was created and {unit_name} was enabled and started."
     ));
     ui::info(&format!("Config: {}", config_path.display()));
+    if client_config.is_some() {
+        ui::success(&format!("Kharej client bundle: {}", bundle_path.display()));
+        ui::info("Copy this bundle to Kharej, extract it, then run install.sh as root.");
+    }
     ui::wait_for_enter()?;
     Ok(())
 }
@@ -240,6 +310,106 @@ fn prompt_address(role: &str, transport: &str) -> Result<Option<String>> {
         };
         return Ok(Some(format!("{host}:{port}")));
     }
+}
+
+fn prompt_public_host() -> Result<Option<String>> {
+    loop {
+        let Some(host) =
+            ui::prompt_line("Iran public address reachable from Kharej (IPv4, IPv6, or domain): ")?
+        else {
+            return Ok(None);
+        };
+        let host = host
+            .strip_prefix('[')
+            .and_then(|value| value.strip_suffix(']'))
+            .unwrap_or(&host)
+            .trim();
+        if valid_host(host) {
+            return Ok(Some(host.to_owned()));
+        }
+        ui::error("Enter a valid IPv4 address, IPv6 address, or domain name.");
+    }
+}
+
+fn host_port(host: &str, port: u16) -> String {
+    if host.contains(':') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    }
+}
+
+fn create_client_bundle(
+    name: &str,
+    client_config: &str,
+    bundle_dir: &Path,
+) -> Result<std::path::PathBuf> {
+    systemd::service_name(name)?;
+    fs::create_dir_all(bundle_dir)
+        .with_context(|| format!("Could not create bundle directory {}", bundle_dir.display()))?;
+    fs::set_permissions(bundle_dir, fs::Permissions::from_mode(0o700))?;
+
+    let bundle_path = bundle_dir.join(format!("{name}-client.tar.gz"));
+    if bundle_path.exists() {
+        anyhow::bail!("Bundle already exists: {}", bundle_path.display());
+    }
+
+    let staged = NamedTempFile::new_in(bundle_dir)?;
+    staged
+        .as_file()
+        .set_permissions(fs::Permissions::from_mode(0o600))?;
+    let encoder = GzEncoder::new(staged.reopen()?, Compression::default());
+    let mut archive = TarBuilder::new(encoder);
+    append_bundle_file(&mut archive, "client.toml", client_config, 0o600)?;
+    append_bundle_file(
+        &mut archive,
+        "install.sh",
+        &client_install_script(name),
+        0o700,
+    )?;
+    append_bundle_file(
+        &mut archive,
+        "README.txt",
+        &client_bundle_readme(name),
+        0o600,
+    )?;
+    let encoder = archive.into_inner()?;
+    let mut file = encoder.finish()?;
+    file.flush()?;
+    file.sync_all()?;
+    staged.as_file().sync_all()?;
+    staged
+        .persist_noclobber(&bundle_path)
+        .map_err(|error| error.error)
+        .with_context(|| format!("Could not install bundle {}", bundle_path.display()))?;
+    Ok(bundle_path)
+}
+
+fn append_bundle_file(
+    archive: &mut TarBuilder<GzEncoder<File>>,
+    path: &str,
+    contents: &str,
+    mode: u32,
+) -> Result<()> {
+    let mut header = TarHeader::new_gnu();
+    header.set_size(contents.len() as u64);
+    header.set_mode(mode);
+    header.set_cksum();
+    archive.append_data(&mut header, path, contents.as_bytes())?;
+    Ok(())
+}
+
+fn client_install_script(name: &str) -> String {
+    let service = systemd::service_name(name).expect("validated tunnel name");
+    format!(
+        "#!/bin/sh\nset -eu\n\nif [ \"$(id -u)\" -ne 0 ]; then\n    echo \"Run this installer as root (sudo ./install.sh).\" >&2\n    exit 1\nfi\n\nCORE=/opt/jafar-tunnel/bin/jafar-tunnel\nCONFIG_DIR=/opt/jafar-tunnel/configs\nCONFIG=\"$CONFIG_DIR/{name}.toml\"\nUNIT=/etc/systemd/system/{service}\n\nif [ ! -x \"$CORE\" ]; then\n    echo \"Jafar Tunnel core is missing at $CORE. Install it before this bundle.\" >&2\n    exit 1\nfi\nif [ -e \"$CONFIG\" ] || [ -e \"$UNIT\" ]; then\n    echo \"A config or service named {name} already exists; nothing was changed.\" >&2\n    exit 1\nfi\n\ninstall -d -m 755 \"$CONFIG_DIR\"\ninstall -m 600 \"$(dirname \"$0\")/client.toml\" \"$CONFIG\"\ncat > \"$UNIT\" <<'JAFAR_UNIT'\n[Unit]\nDescription=Jafar Tunnel - {service}\nWants=network-online.target\nAfter=network-online.target\n\n[Service]\nType=simple\nExecStart=/opt/jafar-tunnel/bin/jafar-tunnel -c /opt/jafar-tunnel/configs/{name}.toml\nRestart=always\nRestartSec=3\nLimitNOFILE=1048576\n\n[Install]\nWantedBy=multi-user.target\nJAFAR_UNIT\nchmod 644 \"$UNIT\"\n\nif systemctl daemon-reload && systemctl enable --now {service} && systemctl is-active --quiet {service}; then\n    echo \"Kharej client {name} is enabled and running.\"\nelse\n    systemctl disable --now {service} >/dev/null 2>&1 || true\n    rm -f \"$UNIT\" \"$CONFIG\"\n    systemctl daemon-reload || true\n    echo \"Client activation failed; the new service and config were removed.\" >&2\n    exit 1\nfi\n"
+    )
+}
+
+fn client_bundle_readme(name: &str) -> String {
+    format!(
+        "Jafar Tunnel Kharej client bundle: {name}\n\nRequirements on this Kharej server:\n- Linux with systemd\n- Jafar Tunnel core installed at /opt/jafar-tunnel/bin/jafar-tunnel\n- Root access\n\nInstall the client service:\n  tar -xzf {name}-client.tar.gz\n  sudo ./install.sh\n\nThis bundle contains a secret authentication token. Keep it private and delete it after installation.\n"
+    )
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -530,7 +700,18 @@ fn write_new(path: &Path, contents: &[u8], mode: u32) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{normalize_host_port, quote, render_config, valid_port_rule, Preset};
+    use super::{
+        create_client_bundle, host_port, normalize_host_port, quote, render_config,
+        valid_port_rule, Preset,
+    };
+    use flate2::read::GzDecoder;
+    use std::{
+        collections::HashMap,
+        fs::{self, File},
+        io::Read,
+        os::unix::fs::PermissionsExt,
+        process::Command,
+    };
 
     #[test]
     fn server_config_uses_documented_fields_and_escapes_strings() {
@@ -566,6 +747,60 @@ mod tests {
         assert!(valid_port_rule("443-600=1.1.1.1:5201"));
         assert!(!valid_port_rule("443; reboot"));
         assert_eq!(quote("x\\y"), "\"x\\\\y\"");
+    }
+
+    #[test]
+    fn formats_client_endpoint_for_ipv4_domain_and_ipv6() {
+        assert_eq!(host_port("203.0.113.10", 3080), "203.0.113.10:3080");
+        assert_eq!(host_port("iran.example.com", 3080), "iran.example.com:3080");
+        assert_eq!(host_port("2001:db8::10", 3080), "[2001:db8::10]:3080");
+    }
+
+    #[test]
+    fn client_bundle_contains_config_and_root_installer() {
+        let temp = tempfile::tempdir().unwrap();
+        let client = render_config(
+            "client",
+            "[2001:db8::10]:3080",
+            "tcp",
+            "shared-secret",
+            &[],
+            None,
+            Preset::Fast,
+        );
+        let bundle = create_client_bundle("iran-edge", &client, temp.path()).unwrap();
+        assert_eq!(
+            fs::metadata(&bundle).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        assert_eq!(
+            fs::metadata(temp.path()).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        let decoder = GzDecoder::new(File::open(bundle).unwrap());
+        let mut archive = tar::Archive::new(decoder);
+        let mut files = HashMap::new();
+        for entry in archive.entries().unwrap() {
+            let mut entry = entry.unwrap();
+            let name = entry.path().unwrap().to_string_lossy().into_owned();
+            let mut contents = String::new();
+            entry.read_to_string(&mut contents).unwrap();
+            files.insert(name, contents);
+        }
+        assert_eq!(files.get("client.toml").unwrap(), &client);
+        assert!(files["client.toml"].contains("remote_addr = \"[2001:db8::10]:3080\""));
+        assert!(files["install.sh"].contains("jafar-tunnel-iran-edge.service"));
+        assert!(files["install.sh"].contains("systemctl enable --now"));
+        assert!(files["install.sh"].contains("systemctl is-active --quiet"));
+        assert!(files["README.txt"].contains("Keep it private"));
+        let script_path = temp.path().join("install.sh");
+        fs::write(&script_path, &files["install.sh"]).unwrap();
+        assert!(Command::new("sh")
+            .arg("-n")
+            .arg(script_path)
+            .status()
+            .unwrap()
+            .success());
     }
 
     #[test]

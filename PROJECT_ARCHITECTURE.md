@@ -63,6 +63,8 @@ Suggested managed layout:
 ├── configs/
 │   ├── <tunnel-name>.toml
 │   └── ...
+├── bundles/
+│   └── <tunnel-name>-client.tar.gz
 ├── data/
 │   └── tunnels/
 │       └── <tunnel-name>/
@@ -134,9 +136,11 @@ Create Iran / Create Kharej
                 └── wg-stealth, rudp-fec
 ```
 
-Direct mode and non-Backhaul reverse families are shown as in development; selecting them must not create files or services. Layer 4 leads to a Backhaul configuration wizard. The supported transports are `tcp`, `tcpmux`, `ws`, `wss`, `wsmux`, `wssmux`, and `udp`. Configuration generation targets the current installed release schema (v0.7.2): Iran maps to `[server]`, Kharej maps to `[client]`. The wizard asks for the role-specific address, shared token (empty input generates one), optional server forwarding rules, and existing server TLS certificate/key paths for WSS/WSSMUX. It offers four performance presets that set documented transport-specific tuning values while leaving other fields at Backhaul defaults. After preview and confirmation, it writes the TOML, installs `jafar-tunnel-<name>.service`, and enables/starts it. Existing files are not overwritten. Failed activation triggers best-effort disable/stop and removes files created by that attempt. Creation requires root and the shared Jafar Tunnel core binary. The schema version is intentionally aligned with the updater's current default release; recheck upstream schema if that default changes.
+Direct mode and non-Backhaul reverse families are shown as in development; selecting them must not create files or services. Layer 4 leads to a Backhaul configuration wizard for `tcp`, `tcpmux`, `ws`, `wss`, `wsmux`, `wssmux`, and `udp`, aligned with the current v0.7.2 schema: Iran maps to `[server]`, Kharej to `[client]`. The wizard asks for the role-specific address, shared token (empty input generates one), optional server forwarding rules, and existing server TLS certificate/key paths for WSS/WSSMUX. Four performance presets set documented transport-specific fields and leave other values at upstream defaults.
 
-The Backhaul wizard offers a dual-stack wildcard listener (`[::]`) or a specific server bind address, and asks for the listen port separately. It rejects ports already used by a local listener or another managed server tunnel, then asks again. Client addresses accept IPv4, IPv6, or hostnames. An empty shared-token input generates 256 random bits from the OS and displays the token for copying to the peer. Server forwarding rules are optional. The final creation confirmation defaults to Yes. The performance preset menu offers `eco`, `fast`, `aggressive`, and `ultraspeed`, tuning documented Backhaul fields such as client connection pool/retry/keepalive and server heartbeat/mux concurrency; `ultraspeed` uses more sockets and memory. Back navigation is hierarchical: 0 from a transport/protocol menu returns to the layer chooser; 0 from the layer chooser returns to the mode chooser; 0 from the mode chooser returns to the main menu.
+For Create Iran, ask for the public IPv4, IPv6, or domain Kharej can reach. Normalize IPv6 with brackets in `remote_addr`. After confirmation, write the server TOML and create a private client bundle at `/opt/jafar-tunnel/bundles/<name>-client.tar.gz`. It contains the matching `[client]` TOML, a systemd installer, and instructions, but no core binary. Start and verify the Iran service; only then report the bundle path and transfer/install instructions. Remove the bundle if server config or service creation/activation fails. Never overwrite an existing config, unit, or bundle. Creation requires root and the shared Jafar Tunnel core binary. The schema version follows the updater's default release; recheck upstream if that changes.
+
+The Backhaul wizard offers a dual-stack wildcard listener (`[::]`) or a specific server bind address, and asks for the listen port separately. For Iran creation it also asks for the public peer address used in the generated Kharej client config; this is an IPv4, IPv6, or domain host, without a port. It rejects ports already used by a local listener or another managed server tunnel, then asks again. Client addresses accept IPv4, IPv6, or hostnames. An empty shared-token input generates 256 random bits from the OS. Iran stores it in the private client bundle instead of printing it; independent Kharej setup displays its generated token. Server forwarding rules are optional. The final creation confirmation defaults to Yes. The performance preset menu offers `eco`, `fast`, `aggressive`, and `ultraspeed`, tuning documented Backhaul fields such as client connection pool/retry/keepalive and server heartbeat/mux concurrency; `ultraspeed` uses more sockets and memory. Back navigation is hierarchical: 0 from a transport/protocol menu returns to the layer chooser; 0 from the layer chooser returns to the mode chooser; 0 from the mode chooser returns to the main menu.
 
 ## 7. Tunnel roles and workflows
 
@@ -285,7 +289,7 @@ Do not add Windows build support as part of routine work. The script must not at
 5. [x] Implement tunnel inventory and systemd management, including safe config editing and backed-up deletion.
 6. [ ] Implement user-facing update rollback and service-restart guidance.
 7. [x] Add CI checks for formatting, tests, and Linux release builds.
-8. [x] Publish tagged Jafar Tunnel releases and binary assets (through v0.5.4 published; continue for each release).
+8. [x] Publish tagged Jafar Tunnel releases and binary assets (through v0.5.6 published; continue for each release).
 
 Do not mark a feature complete until code and tests exist.
 
@@ -295,7 +299,7 @@ Implemented in this repository:
 - Linux-only quick-build script with Rust toolchain bootstrap, tests, and optimized release build.
 - Explicit platform policy: Linux is the development focus; Windows is in development and not a focus.
 - Classic numbered terminal menu with the five requested entries.
-- Create Iran / Create Kharej navigation: Direct vs Reverse, reverse network-layer catalogue, and Backhaul Layer 4 wizard for seven transports. Iran creates Server config; Kharej creates Client config. Confirmed creation writes an independent TOML and enables/starts its named systemd service.
+- Create Iran / Create Kharej navigation: Direct vs Reverse, reverse network-layer catalogue, and Backhaul Layer 4 wizard for seven transports. Iran creates Server config; Kharej creates Client config. Confirmed Iran creation also produces a root-only client bundle for Kharej with matching config and service installer.
 - Data-driven menu list and automatic numbering.
 - Standard line input/output for copy/paste compatibility.
 - ANSI presentation with `NO_COLOR` support.
