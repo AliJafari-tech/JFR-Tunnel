@@ -115,10 +115,10 @@ Use absolute paths. Validate tunnel names before deriving paths/unit names. Neve
 
 ## 6. Tunnel creation hierarchy
 
-Both Create Iran and Create Kharej use the same staged navigation model:
+Create Iran follows the staged navigation model below. Create Kharej first opens its setup-link prompt; a pasted link starts the matching Backhaul setup directly, while blank Enter continues to the manual navigation flow.
 
 ```text
-Create Iran / Create Kharej
+Create Iran / Create Kharej (manual)
 └── Tunnel mode
     ├── Direct (in development)
     └── Reverse
@@ -134,13 +134,18 @@ Create Iran / Create Kharej
             │   └── xgre, xgre-ip, 6to4, ipip, gre
             └── UDP-Crypt
                 └── wg-stealth, rudp-fec
+
+Create Kharej (main menu)
+└── Setup Kharej
+    ├── Paste jfr-tunnel:// link → use its transport and client settings
+    └── Enter → manual tunnel mode / layer / transport menus
 ```
 
 Direct mode and non-Backhaul reverse families are shown as in development; selecting them must not create files or services. Layer 4 leads to a Backhaul configuration wizard for `tcp`, `tcpmux`, `ws`, `wss`, `wsmux`, `wssmux`, and `udp`, aligned with the current v0.7.2 schema: Iran maps to `[server]`, Kharej to `[client]`. The wizard asks for the role-specific address, shared token (empty input generates one), optional server forwarding rules, and existing server TLS certificate/key paths for WSS/WSSMUX. Four performance presets set documented transport-specific fields and leave other values at upstream defaults.
 
 For Create Iran, ask for the public IPv4, IPv6, or domain Kharej can reach. Normalize IPv6 with brackets in `remote_addr`. Generate a versioned `jfr-tunnel://` link carrying the Kharej name, endpoint, transport, preset, and shared token; print it for copy/paste after confirmation and treat it as a secret. Also create the private offline archive at `/opt/jafar-tunnel/bundles/<name>-client.tar.gz` with the matching `[client]` TOML and installer. Start and verify the Iran service; only then report the link and archive path. Remove the archive if server config or service creation/activation fails. Never overwrite an existing config, unit, or archive. Creation requires root and the shared Jafar Tunnel core binary. The schema version follows the updater's default release; recheck upstream if that changes.
 
-The Backhaul wizard offers a wildcard bind (`[::]`) or a specific server bind address. For Iran creation, Enter accepts the first free listen-port suggestion starting at 31460 and the public-IP prompt defaults to the detected IPv4; users may enter an IPv6 or domain instead. The public peer address is a host without a port. It rejects ports already used by a local listener or another managed server tunnel, then asks again. Client addresses accept IPv4, IPv6, or hostnames. An empty shared-token input generates 256 random bits from the OS. Iran emits a versioned `jfr-tunnel://` link with the Kharej settings, plus the existing private archive. Create Kharej accepts a directly pasted link or blank Enter for manual setup; an optional `1` prefix also opens link entry. It validates links and supplies the tunnel name, endpoint, token, transport, and preset. The link is rendered in a terminal-width frame, and pasted whitespace and frame characters are removed before decoding. Wrapped multi-line paste is collected until a blank line so subsequent prompts do not consume leftover input. Treat the link and archive as secrets. Server forwarding rules are optional. The final creation confirmation defaults to Yes. The performance preset menu offers `eco`, `fast`, `aggressive`, and `ultraspeed`, tuning documented Backhaul fields such as client connection pool/retry/keepalive and server heartbeat/mux concurrency; `ultraspeed` uses more sockets and memory. Back navigation is hierarchical: 0 from a transport/protocol menu returns to the layer chooser; 0 from the layer chooser returns to the mode chooser; 0 from the mode chooser returns to the main menu.
+The Backhaul wizard offers a wildcard bind (`[::]`) or a specific server bind address. For Iran creation, Enter accepts the first free listen-port suggestion starting at 31460 and the public-IP prompt defaults to the detected IPv4; users may enter an IPv6 or domain instead. The public peer address is a host without a port. It rejects ports already used by a local listener or another managed server tunnel, then asks again. Client addresses accept IPv4, IPv6, or hostnames. An empty shared-token input generates 256 random bits from the OS. Iran emits a versioned `jfr-tunnel://` link with the Kharej settings, plus the existing private archive. Immediately after selecting Create Kharej, the setup prompt accepts a pasted link or blank Enter for manual setup. Imported links select the transport automatically and supply the tunnel name, endpoint, token, transport, and preset. The link is rendered in a terminal-width frame, and pasted whitespace and frame characters are removed before decoding. Wrapped multi-line paste is collected until a blank line so subsequent prompts do not consume leftover input. Treat the link and archive as secrets. Server forwarding rules are optional. The final creation confirmation defaults to Yes. The performance preset menu offers `eco`, `fast`, `aggressive`, and `ultraspeed`, tuning documented Backhaul fields such as client connection pool/retry/keepalive and server heartbeat/mux concurrency; `ultraspeed` uses more sockets and memory. Back navigation is hierarchical: 0 from a transport/protocol menu returns to the layer chooser; 0 from the layer chooser returns to the mode chooser; 0 from the mode chooser returns to the main menu.
 
 ## 7. Tunnel roles and workflows
 
@@ -285,11 +290,11 @@ Do not add Windows build support as part of routine work. The script must not at
 1. [x] Stabilize the classic CLI and menu.
 2. [x] Implement GitHub release listing, compatible asset selection, download, validation, and shared-binary installation.
 3. [ ] Implement Create Iran from the owner's exact workflow specification.
-4. [ ] Implement Create Kharej from the owner's exact workflow specification.
+4. [x] Implement Create Kharej setup-link import immediately on selection, with blank Enter for manual setup.
 5. [x] Implement tunnel inventory and systemd management, including safe config editing and backed-up deletion.
 6. [ ] Implement user-facing update rollback and service-restart guidance.
 7. [x] Add CI checks for formatting, tests, and Linux release builds.
-8. [x] Publish tagged Jafar Tunnel releases and versioned Linux archives (through v0.6.5; continue for each release).
+8. [x] Publish tagged Jafar Tunnel releases and versioned Linux archives (through v0.6.6; continue for each release).
 
 Do not mark a feature complete until code and tests exist.
 
@@ -299,7 +304,7 @@ Implemented in this repository:
 - Linux-only quick-build script with Rust toolchain bootstrap, tests, and optimized release build.
 - Explicit platform policy: Linux is the development focus; Windows is in development and not a focus.
 - Classic numbered terminal menu with the five requested entries.
-- Create Iran / Create Kharej navigation: Direct vs Reverse, reverse network-layer catalogue, and Backhaul Layer 4 wizard for seven transports. Iran creates Server config; Kharej creates Client config. Confirmed Iran creation prints a versioned `jfr-tunnel://` import link and creates a root-only offline client archive. Kharej can import the link to fill its client settings.
+- Create Iran / Create Kharej navigation: Direct vs Reverse and reverse network-layer catalogue. Selecting Create Kharej immediately prompts for a setup link; imported links choose their transport automatically, while blank Enter continues to manual setup menus. Iran creates Server config; Kharej creates Client config. Confirmed Iran creation prints a versioned `jfr-tunnel://` import link and creates a root-only offline client archive.
 - Data-driven menu list and automatic numbering.
 - Standard line input/output for copy/paste compatibility.
 - ANSI presentation with `NO_COLOR` support.

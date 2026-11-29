@@ -33,6 +33,29 @@ use crate::{
 };
 
 pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
+    run_with_import(side, transport, None)
+}
+
+pub fn setup_kharej_entry() -> Result<bool> {
+    ui::clear_screen();
+    ui::draw_header();
+    let Some(imported) = prompt_import_link()? else {
+        return Ok(false);
+    };
+    let Some(transport) = transport_from_name(&imported.transport) else {
+        ui::error("This setup link uses an unsupported Backhaul transport.");
+        ui::wait_for_enter()?;
+        return Ok(true);
+    };
+    run_with_import(TunnelSide::Kharej, transport, Some(imported))?;
+    Ok(true)
+}
+
+fn run_with_import(
+    side: TunnelSide,
+    transport: BackhaulTransport,
+    imported: Option<ImportLink>,
+) -> Result<()> {
     ui::clear_screen();
     ui::draw_header();
     ui::draw_section(&format!(
@@ -54,11 +77,6 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         return Ok(());
     }
 
-    let imported = if side == TunnelSide::Kharej {
-        prompt_import_link()?
-    } else {
-        None
-    };
     let role = match side {
         TunnelSide::Iran => "server",
         TunnelSide::Kharej => "client",
@@ -545,6 +563,19 @@ fn prompt_import_link() -> Result<Option<ImportLink>> {
     }
 }
 
+fn transport_from_name(value: &str) -> Option<BackhaulTransport> {
+    match value {
+        "tcp" => Some(BackhaulTransport::Tcp),
+        "tcpmux" => Some(BackhaulTransport::TcpMux),
+        "ws" => Some(BackhaulTransport::Ws),
+        "wss" => Some(BackhaulTransport::Wss),
+        "wsmux" => Some(BackhaulTransport::WsMux),
+        "wssmux" => Some(BackhaulTransport::WssMux),
+        "udp" => Some(BackhaulTransport::Udp),
+        _ => None,
+    }
+}
+
 fn compact_import_link(value: &str) -> String {
     value
         .chars()
@@ -982,7 +1013,7 @@ mod tests {
     use super::{
         compact_import_link, create_client_bundle, decode_import_link, encode_import_link,
         first_available_port, host_port, normalize_host_port, parse_public_ipv4, quote,
-        render_config, valid_port_rule, ImportLink, Preset,
+        render_config, transport_from_name, valid_port_rule, BackhaulTransport, ImportLink, Preset,
     };
     use flate2::read::GzDecoder;
     use std::{
@@ -1073,6 +1104,24 @@ mod tests {
         );
         assert!(decode_import_link("jfr-tunnel://not-valid!").is_err());
         assert!(decode_import_link("https://example.com").is_err());
+    }
+
+    #[test]
+    fn setup_link_transport_names_select_the_matching_transport() {
+        assert_eq!(transport_from_name("tcp"), Some(BackhaulTransport::Tcp));
+        assert_eq!(
+            transport_from_name("tcpmux"),
+            Some(BackhaulTransport::TcpMux)
+        );
+        assert_eq!(transport_from_name("ws"), Some(BackhaulTransport::Ws));
+        assert_eq!(transport_from_name("wss"), Some(BackhaulTransport::Wss));
+        assert_eq!(transport_from_name("wsmux"), Some(BackhaulTransport::WsMux));
+        assert_eq!(
+            transport_from_name("wssmux"),
+            Some(BackhaulTransport::WssMux)
+        );
+        assert_eq!(transport_from_name("udp"), Some(BackhaulTransport::Udp));
+        assert_eq!(transport_from_name("other"), None);
     }
 
     #[test]
