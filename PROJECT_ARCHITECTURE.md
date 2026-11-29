@@ -266,7 +266,7 @@ Linux is the only active development, testing, and release target. Windows is ex
 The repository-level `quick-build.sh` supports two modes:
 
 1. **Local mode:** run `./quick-build.sh` from a cloned repository. It builds from that checkout and leaves the binary at `target/release/jafar-tunnel`.
-2. **Remote one-line mode:** run `curl -fsSL https://raw.githubusercontent.com/AliJafari-tech/backhaul-gui/main/quick-build.sh | bash` from any directory. The script downloads the current `main` source archive to a temporary directory, builds it, copies the resulting binary to `./jafar-tunnel` in the caller's current directory, and removes its temporary source directory.
+2. **Remote one-line mode:** run `curl -fsSL https://raw.githubusercontent.com/AliJafari-tech/JFR-Tunnel/main/quick-build.sh | bash` from any directory. The script downloads the current `main` source archive to a temporary directory, builds it, copies the resulting binary to `./jafar-tunnel` in the caller's current directory, and removes its temporary source directory.
 
 The script must:
 - Reject non-Linux operating systems with a clear message.
@@ -289,7 +289,7 @@ Do not add Windows build support as part of routine work. The script must not at
 5. [x] Implement tunnel inventory and systemd management, including safe config editing and backed-up deletion.
 6. [ ] Implement user-facing update rollback and service-restart guidance.
 7. [x] Add CI checks for formatting, tests, and Linux release builds.
-8. [x] Publish tagged Jafar Tunnel releases and binary assets (through v0.5.8 published; continue for each release).
+8. [x] Publish tagged Jafar Tunnel releases and binary assets (through v0.5.9 published; continue for each release).
 
 Do not mark a feature complete until code and tests exist.
 

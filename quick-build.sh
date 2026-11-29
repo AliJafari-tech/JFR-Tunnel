@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 APP_NAME="Jafar Tunnel"
-REPOSITORY="AliJafari-tech/backhaul-gui"
+REPOSITORY="AliJafari-tech/JFR-Tunnel"
 BRANCH="main"
 CALLER_DIR="$PWD"
 PROJECT_DIR=""
@@ -94,7 +94,7 @@ resolve_project_source() {
     fi
 
     tar -xzf "$archive" -C "$TEMP_DIR"
-    PROJECT_DIR="${TEMP_DIR}/backhaul-gui-${BRANCH}"
+    PROJECT_DIR="${TEMP_DIR}/JFR-Tunnel-${BRANCH}"
 
     is_project_root "$PROJECT_DIR" ||
         fail "Downloaded source archive is invalid or does not contain Cargo.toml."

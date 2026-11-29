@@ -60,10 +60,7 @@ pub fn draw_header() {
     );
     println!(
         "{}",
-        paint(
-            "GitHub: https://github.com/AliJafari-tech/backhaul-gui",
-            GRAY
-        )
+        paint("GitHub: https://github.com/AliJafari-tech/JFR-Tunnel", GRAY)
     );
     println!();
 
