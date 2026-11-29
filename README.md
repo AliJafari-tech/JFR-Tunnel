@@ -1,99 +1,98 @@
-# Jafar Tunnel
+**Language / زبان:** [English](README_EN.md) | فارسی
 
-A Rust-based classic terminal tunnel manager. The current core is the official [Musixal/Backhaul](https://github.com/Musixal/Backhaul); a Jafar Tunnel core may replace it in a later development phase.
+---
 
-The interface takes inspiration from the numbered terminal interaction style of C-Tunnel: ASCII branding, horizontal separators, colored option numbers, bold labels, muted descriptions, and line-based input. It deliberately does **not** use a full-screen TUI or switch to an alternate terminal screen, so normal terminal selection and copy/paste remain natural in Konsole and SSH sessions.
+# جعفر تونل (Jafar Tunnel)
 
-## Main menu
+مدیر تونل خط فرمان برای لینوکس، نوشته‌شده با Rust. رابط برنامه یک منوی شماره‌دار و متنی است و برای ساخت و مدیریت تونل‌ها از هستهٔ رسمی [Backhaul](https://github.com/Musixal/Backhaul) استفاده می‌کند.
 
-1. Create Iran
-2. Create Kharej
-3. Manage Tunnels
-4. Update
-5. Exit
+ظاهر و شیوهٔ کار منو از رابط خط فرمان C-Tunnel الهام گرفته است: گزینه‌های شماره‌دار، جداکننده‌ها و ورودی متنی معمولی. برنامه تمام‌صفحه نیست؛ بنابراین انتخاب و کپی‌کردن متن در Konsole و نشست‌های SSH مانند ترمینال عادی کار می‌کند.
 
-The main menu is data-driven. To add a future top-level option, add a `MenuItem` and matching `MenuAction`, then add its handler. Menu numbers and the accepted input range are generated automatically. Keep future options above Exit. Do not display speculative or fake options.
+**مخزن اصلی:** [AliJafari-tech/JFR-Tunnel](https://github.com/AliJafari-tech/JFR-Tunnel) · [نسخه‌ها و دریافت فایل‌ها](https://github.com/AliJafari-tech/JFR-Tunnel/releases)
 
-## Core architecture rules
+## منوی اصلی
 
-- **Product name:** Jafar Tunnel. The canonical GitHub repository is [AliJafari-tech/JFR-Tunnel](https://github.com/AliJafari-tech/JFR-Tunnel).
-- **One shared tunnel core executable:** `/opt/jafar-tunnel/bin/jafar-tunnel`.
-- **One TOML file per tunnel:** `/opt/jafar-tunnel/configs/<tunnel-name>.toml`.
-- **One systemd service per tunnel:** `jafar-tunnel-<tunnel-name>.service`.
-- Every service uses the same executable with its own config path.
-- Iran/Kharej are setup workflows, not separate Backhaul binaries.
-- Do not download or install one Backhaul executable per tunnel.
+1. ساخت تونل ایران (Create Iran)
+2. ساخت تونل خارج (Create Kharej)
+3. مدیریت تونل‌ها (Manage Tunnels)
+4. به‌روزرسانی (Update)
+5. خروج (Exit)
 
-See [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) for the architecture, safety requirements, roadmap, and AI handoff instructions.
+## ساختار اجرا
 
-## Create a Backhaul Layer 4 tunnel
+- برنامهٔ مدیریتی با نصب سریع در `/usr/local/bin/jafar-tunnel` قرار می‌گیرد.
+- هستهٔ مشترک Backhaul جداگانه در `/opt/jafar-tunnel/bin/jafar-tunnel` نصب می‌شود.
+- هر تونل فایل TOML مستقل در `/opt/jafar-tunnel/configs/` و سرویس مستقل systemd دارد.
+- نام سرویس هر تونل به‌شکل `jafar-tunnel-<نام>.service` است.
+- سرویس‌ها از همان هستهٔ مشترک استفاده می‌کنند؛ برای هر تونل فایل اجرایی جدا نصب نمی‌شود.
 
-The Reverse → Layer 4 flow uses the Backhaul v0.7.2 configuration schema. **Create Iran** writes a `[server]` config; **Create Kharej** writes a `[client]` config. The Iran wizard offers an IPv4/IPv6 wildcard listener or a specific bind address, then asks for the port separately. The listen port defaults to the first free port at or above `31460`; occupied ports are skipped in order, and a manually entered occupied port gets the next free suggestion. The public address for Kharej is auto-detected with `curl -4` when available, and Enter accepts that IPv4; an IPv6 or domain can be entered instead. IPv6 is bracketed automatically in the generated client endpoint. It rejects ports already used by a local listener or another managed server tunnel and asks again. An empty shared-token input generates a random token. Iran prints a copyable `jfr-tunnel://` setup link containing the Kharej settings; keep the link private because it includes the shared token. In Create Kharej, paste the link to fill the tunnel name, endpoint, token, transport, and preset automatically, or press Enter for manual setup. The transport selected in the menu must match the link. Server forwarding rules are optional. Choose one of four performance presets (`eco`, `fast`, `aggressive`, or `ultraspeed`); the higher presets use larger connection pools and more resources. WSS/WSSMUX server setup also asks for existing TLS certificate and key paths. The final creation confirmation defaults to Yes. After showing the role and destination paths, it writes the TOML and enables/starts `jafar-tunnel-<name>.service` when confirmed.
+نام فایل برنامه و هسته یکی است، اما مسیرشان متفاوت است. نصب سریع برنامه، هستهٔ Backhaul را جایگزین یا نصب نمی‌کند.
 
-After the Iran service starts, Jafar Tunnel creates `/opt/jafar-tunnel/bundles/<name>-client.tar.gz` as an installable offline alternative. It contains the matching client TOML, a systemd installer, and instructions. Copy it securely to Kharej, extract it, and run `sudo ./install.sh`; the Kharej server must already have the Jafar Tunnel core installed at `/opt/jafar-tunnel/bin/jafar-tunnel`. The archive and setup link contain the shared authentication token, so keep them private.
+## ساخت تونل Backhaul
 
-This operation requires root and the shared tunnel core to be installed. Each service invokes that shared executable with its own config file. Direct and the other reverse families remain in development.
+در حال حاضر مسیر فعال ساخت تونل، **Reverse → Layer 4** است. سمت ایران با نقش Server و سمت خارج با نقش Client ساخته می‌شود. هفت انتقال Backhaul در منو موجودند: `tcp`، `tcpmux`، `ws`، `wss`، `wsmux`، `wssmux` و `udp`.
 
-On upgrade from the old `/opt/backhaul-manager` layout, Jafar Tunnel asks before migrating the installation and manager-created services. It preserves configuration and service enablement, while active tunnels briefly stop and restart.
+در ساخت سمت ایران:
 
-## Platform support
+- می‌توان روی همهٔ رابط‌ها با نشانی wildcard یعنی `[::]` گوش داد یا یک نشانی مشخص انتخاب کرد.
+- برنامه از پورت `31460` به بعد، اولین پورت آزاد را پیشنهاد می‌دهد. پورت‌های درگیر رد می‌شوند و پورت آزاد بعدی پیشنهاد خواهد شد.
+- نشانی IPv4 عمومی ایران با `curl -4` تشخیص داده می‌شود و با Enter پذیرفته می‌شود. IPv6 یا دامنه را هم می‌توان دستی وارد کرد؛ کروشه‌گذاری IPv6 در نشانی Client خودکار است.
+- اگر فیلد توکن خالی گذاشته شود، توکن تصادفی ساخته می‌شود.
+- قانون‌های Port Forwarding اختیاری‌اند و می‌توان آن‌ها را بعداً تنظیم کرد.
+- چهار preset عملکرد `eco`، `fast`، `aggressive` و `ultraspeed` وجود دارد. presetهای سریع‌تر منابع بیشتری مصرف می‌کنند.
+- برای انتقال‌های WSS و WSSMUX باید مسیر گواهی TLS و کلید خصوصی موجود روی سرور وارد شود.
+- تأیید نهایی ساخت و راه‌اندازی سرویس به‌طور پیش‌فرض Yes است.
 
-- **Linux:** The only active development, testing, and release target. Quick Build supports Linux distributions on architectures supported by the installed Rust toolchain.
-- **Windows:** In development. It is not currently supported and is not a development focus.
-- **macOS and other operating systems:** Outside the current project scope.
+پس از ساخت و فعال‌شدن موفق سرویس ایران، برنامه لینک قابل‌کپی `jfr-tunnel://...` را برای Setup Kharej نشان می‌دهد. لینک تنظیمات لازم برای Client، از جمله توکن مشترک، را در خود دارد. محتوای آن Base64URL است، نه رمزگذاری‌شده؛ پس لینک را محرمانه نگه دارید. در **Create Kharej** همان انتقالی را که برای تونل ایران انتخاب کرده‌اید برگزینید و لینک را وارد کنید تا نام تونل و تنظیمات Client خودکار خوانده شوند. با Enter خالی می‌توان به‌جای لینک، تنظیمات را دستی وارد کرد.
 
-## Quick Build (Linux)
-
-Run this one-line command from any directory:
+در کنار لینک، یک آرشیو نصب آفلاین نیز در `/opt/jafar-tunnel/bundles/<نام>-client.tar.gz` ساخته می‌شود. برای نصب آن روی سرور خارج:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AliJafari-tech/JFR-Tunnel/main/quick-build.sh | bash
+mkdir kharej-client
+tar -xzf <نام>-client.tar.gz -C kharej-client
+cd kharej-client
+sudo ./install.sh
 ```
 
-Quick Build downloads the latest build script and the current `main` source snapshot, detects the Linux architecture, checks for Rust/Cargo, installs the stable Rust toolchain for the current user through the official Rustup installer if needed, runs formatting checks (when available), runs all-target tests, and builds the optimized release binary.
+هستهٔ Backhaul باید پیش از اجرای نصب‌کننده روی سرور خارج نصب شده باشد. آرشیو و لینک هر دو حاوی توکن مشترک‌اند و باید محرمانه نگه داشته شوند.
 
-When invoked through the command above, the resulting executable is saved as `./jafar-tunnel` in the directory where the command was run. When invoked locally from a cloned repository with `./quick-build.sh`, the executable is saved at `target/release/jafar-tunnel`.
+ساخت سرویس به دسترسی root و نصب‌بودن هستهٔ مشترک نیاز دارد. حالت Direct و خانواده‌های تونل غیر از Backhaul Layer 4 هنوز پیاده‌سازی نشده‌اند.
 
-The script does not use `sudo` and does not install OS packages. Run it as your normal user. It requires `curl` or `wget` to download source/toolchain components if needed.
+## پشتیبانی سیستم‌عامل
 
-## Quick Install (Linux x86_64)
+- **لینوکس:** تنها هدف فعال توسعه، آزمایش و انتشار است.
+- **ویندوز:** در دست توسعه است و فعلاً پشتیبانی نمی‌شود.
+- **macOS و سیستم‌عامل‌های دیگر:** خارج از محدودهٔ فعلی پروژه‌اند.
 
-Install the latest Jafar Tunnel manager with one command:
+## نصب سریع (Linux x86_64)
+
+برای دریافت آخرین نسخهٔ برنامهٔ مدیریتی و نصب آن، این یک خط را اجرا کنید:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/AliJafari-tech/JFR-Tunnel/main/quick-install.sh | sudo bash
 ```
 
-The installer downloads the latest versioned `.tar.gz` from GitHub Releases, verifies its SHA-256 checksum, and installs the manager as `/usr/local/bin/jafar-tunnel`. Run it with `sudo jafar-tunnel`. The Backhaul tunnel core is a separate executable; install it from the manager's **Update** menu. Existing manager binaries are backed up as `/usr/local/bin/jafar-tunnel.previous`.
+نصب‌کننده آخرین Release را از GitHub پیدا می‌کند، آرشیو `.tar.gz` و فایل SHA-256 آن را می‌گیرد و پیش از نصب checksum را بررسی می‌کند. سپس **برنامهٔ مدیریت** را در `/usr/local/bin/jafar-tunnel` نصب می‌کند. اگر نسخه‌ای از برنامه از قبل نصب باشد، نسخهٔ قبلی در `/usr/local/bin/jafar-tunnel.previous` نگه داشته می‌شود.
 
-## Versioned release builds
+برای اجرای برنامه:
 
-The [GitHub Releases page](https://github.com/AliJafari-tech/JFR-Tunnel/releases) contains each version's notes, `.tar.gz` package, and checksum. The application version is stored in `Cargo.toml`. Run `./release.sh` on Linux to check formatting, run all tests, build the optimized Jafar Tunnel manager, and place its versioned archive plus SHA-256 file under `release/v<version>/`. Each archive contains the manager executable, a version file, and brief install instructions. The script also snapshots that version's source under `versions/v<version>/source/`, excluding Git metadata, build output, and release binaries. Existing source snapshots are not overwritten; increment the Cargo version for each new release. Source snapshots through v0.6.1 are included. Push a matching tag such as `v0.6.1` to run the GitHub release workflow, which publishes the Linux x86_64 archive and checksum.
+```bash
+sudo jafar-tunnel
+```
 
-Windows is explicitly reported as **in development**; this project is currently focused on Linux.
+این دستور هستهٔ Backhaul را نصب نمی‌کند. پس از اجرای برنامه، از گزینهٔ **Update** برای نصب هستهٔ مشترک استفاده کنید. نصب سریع فعلاً فقط برای Linux x86_64 فراهم است.
 
-## Tunnel core Update
+## ساخت محلی از سورس
 
-The main-menu **Update** entry uses a compact menu matching the C-Tunnel-style reference:
+برای ساخت برنامه از شاخهٔ `main` بدون نصب آن در سیستم:
 
-- **Installed:** the tunnel core version installed by Jafar Tunnel.
-- **Repository:** the selected upstream GitHub repository.
-- **Latest on GitHub:** the newest published stable release.
-- **1) Update now:** downloads and installs the latest stable compatible Linux release.
-- **2) Change repository:** switches the upstream to another compatible public GitHub repository.
-- **0:** returns to the main menu.
+```bash
+curl -fsSL https://raw.githubusercontent.com/AliJafari-tech/JFR-Tunnel/main/quick-build.sh | bash
+```
 
-The default upstream is `Musixal/Backhaul`. Change repository accepts either `OWNER/REPOSITORY` or `https://github.com/OWNER/REPOSITORY`. The candidate repository is checked for accessible published releases and a compatible `backhaul_linux_amd64.tar.gz` or `backhaul_linux_arm64.tar.gz` asset before it is saved.
+فایل اجرایی در پوشهٔ فعلی با نام `./jafar-tunnel` ساخته می‌شود. اجرای این دستور به root نیاز ندارد و هستهٔ Backhaul را هم نصب نمی‌کند. اسکریپت در صورت نبود Rust/Cargo، Rust پایدار را برای کاربر فعلی از طریق Rustup نصب می‌کند و سپس بررسی قالب‌بندی، تست‌ها و بیلد Release را اجرا می‌کند.
 
-The selected repository is stored system-wide at `/opt/jafar-tunnel/repository`; changing it therefore requires root. Browsing the Update menu and checking the latest version do not require root. Installing a core release requires root.
-
-The selected release archive is verified using the GitHub asset SHA-256 digest or that release's `checksums.txt`. The archive, extracted executable, and ELF architecture are validated before the shared binary is atomically installed at `/opt/jafar-tunnel/bin/jafar-tunnel`. The previous binary is kept at `/opt/jafar-tunnel/bin/jafar-tunnel.previous`. The version metadata records both the installed tag and its source repository, so switching to another repository with the same tag still triggers an update.
-
-The updater does **not** modify tunnel TOML files or restart systemd services. The current upstream core is Backhaul, so only public GitHub repositories using the upstream Backhaul release asset naming convention are currently supported.
-
-## Manual Build
-
-If Rust and Cargo are already installed, run these commands from the repository directory:
+اگر مخزن را clone کرده‌اید و Rust از قبل نصب است، این دستورها را در پوشهٔ پروژه اجرا کنید:
 
 ```bash
 cargo fmt --all -- --check
@@ -102,29 +101,38 @@ cargo build --release
 ./target/release/jafar-tunnel
 ```
 
-Root is not required just to open the menu. Tunnel creation and other system-wide operations check for root when needed. Do not run Cargo as root.
+## نسخه‌ها و فایل‌های Release
 
-## Current implementation status
+در [صفحهٔ Releases گیت‌هاب](https://github.com/AliJafari-tech/JFR-Tunnel/releases)، یادداشت‌های نسخه، آرشیو `.tar.gz` برنامه و checksum هر نسخه قرار می‌گیرد. آرشیو شامل فایل اجرایی برنامهٔ مدیریتی، فایل نسخه و راهنمای کوتاه است؛ هستهٔ Backhaul داخل آن نیست.
 
-- [x] Classic numbered terminal menu and C-Tunnel-inspired presentation
-- [x] Copy/paste-friendly line-based input (no raw mode or alternate screen)
-- [x] Five requested main-menu entries
-- [x] Data-driven menu list with automatic numbering and extension point
-- [x] Basic architecture, release metadata model, and tunnel/service naming primitives
-- [x] Architecture and handoff documentation
-- [x] CI workflow for formatting, tests, and release build
-- [x] Linux Quick Build script with remote `curl | bash` support
-- [x] Linux x86_64 Quick Install script with verified versioned release archives
-- [x] GitHub Release listing, version selection, Linux architecture matching, SHA-256/ELF validation, and atomic shared-binary installation
-- [x] Create Iran / Create Kharej navigation: Direct vs Reverse and reverse network layers
-- [x] Backhaul Layer 4 wizard and TOML generation for the seven supported transports
-- [x] Independent systemd unit creation and enable/start for confirmed Backhaul tunnels
-- [ ] Direct tunnel implementation and non-Backhaul reverse tunnel engines
-- [x] Tunnel listing, role/status display, logs, and service start/stop/restart/enable/disable
-- [x] Validated config editing with backup and rollback on failed restart
-- [x] Explicitly confirmed tunnel deletion with config/unit backups
-- [x] Safe shared-binary replacement with previous-binary backup and version-metadata rollback
-- [ ] User-facing manual rollback from the previous-binary backup
-- [x] Versioned Linux release build directory and GitHub tag release workflow
+برای ساخت نسخهٔ جدید، شمارهٔ نسخه را در `Cargo.toml` افزایش دهید و در لینوکس اجرا کنید:
 
-Create Iran and Create Kharej currently use Backhaul Reverse Layer 4. Direct mode and non-Backhaul reverse tunnel engines remain in development. Manage Tunnels discovers managed TOML configs, displays service status, supports service controls and recent logs, validates config edits and keeps backups, and deletes selected tunnels only after exact-name confirmation. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved. The current application version is 0.6.1.
+```bash
+./release.sh
+```
+
+اسکریپت قالب‌بندی، تست‌ها و بیلد بهینه را اجرا می‌کند و فایل‌ها را در `release/v<نسخه>/` می‌گذارد. سورس همان نسخه نیز در `versions/v<نسخه>/source/` بایگانی می‌شود. با push کردن tag متناظر، مانند `v0.6.2`، GitHub Actions نسخه را بررسی و Release لینوکس x86_64 را منتشر می‌کند.
+
+## به‌روزرسانی هستهٔ Backhaul
+
+گزینهٔ **Update** در منوی اصلی اطلاعات نسخهٔ نصب‌شده، مخزن و آخرین Release پایدار را نشان می‌دهد. از آن می‌توان برای نصب نسخهٔ جدید هسته یا تغییر مخزن عمومی Backhaul استفاده کرد. مخزن پیش‌فرض `Musixal/Backhaul` است.
+
+برنامه نام فایل‌های انتشار Backhaul را برای Linux amd64 و arm64 بررسی می‌کند، فایل را با checksum تأیید می‌کند و بعد هسته را در `/opt/jafar-tunnel/bin/jafar-tunnel` نصب می‌کند. نسخهٔ قبلی هسته در `jafar-tunnel.previous` نگه داشته می‌شود. به‌روزرسانی، فایل‌های تنظیمات تونل را تغییر نمی‌دهد و سرویس‌های در حال اجرا را restart نمی‌کند.
+
+تغییر مخزن یا نصب هسته به root نیاز دارد. فقط مخزن عمومی گیت‌هاب با قالب انتشار سازگار Backhaul پشتیبانی می‌شود؛ احراز هویت برای مخزن خصوصی پیاده‌سازی نشده است.
+
+## وضعیت قابلیت‌ها
+
+- منوی خط فرمان شماره‌دار با ورودی متنی و سازگار با copy/paste
+- ساخت ایران و خارج برای Backhaul Reverse Layer 4 و هفت انتقال آن
+- پیشنهاد پورت آزاد، تشخیص IPv4 عمومی و لینک `jfr-tunnel://` برای تنظیم سریع Client
+- مدیریت سرویس‌ها: مشاهدهٔ وضعیت و log، start، stop، restart و enable/disable
+- ویرایش اعتبارسنجی‌شدهٔ فایل تنظیمات با پشتیبان‌گیری و بازگردانی هنگام خطای restart
+- حذف تونل پس از تأیید دقیق نام، همراه با پشتیبان‌گیری
+- نصب سریع برنامه و انتشار نسخه‌های Linux به‌شکل `.tar.gz` همراه checksum
+
+حالت Direct و خانواده‌های Reverse دیگر هنوز در دست توسعه‌اند. قابلیت بازگردانی دستی هسته از منو نیز هنوز پیاده‌سازی نشده است.
+
+جزئیات معماری و راهنمای ادامهٔ توسعه در [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) آمده است.
+
+**نسخهٔ فعلی برنامه: `0.6.2`**
