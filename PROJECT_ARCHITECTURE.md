@@ -52,7 +52,7 @@ The behavior, prompts, and TOML fields for Create Iran and Create Kharej must be
 
 **Exactly one tunnel core executable is shared by every tunnel.**
 
-The Jafar Tunnel manager and installed shared core executable are named `jafar-tunnel`. The repository slug remains stable. Existing `/opt/backhaul-manager` installations are migrated, with confirmation, to `/opt/jafar-tunnel`; active services briefly stop and restart, and their enabled/active states are restored.
+The Jafar Tunnel manager is installed at `/usr/local/bin/jafar-tunnel`; the separate shared Backhaul core is installed at `/opt/jafar-tunnel/bin/jafar-tunnel`. The same basename refers to different executables at these two paths. Existing `/opt/backhaul-manager` core installations are migrated, with confirmation, to `/opt/jafar-tunnel`; active services briefly stop and restart, and their enabled/active states are restored.
 
 Suggested managed layout:
 
@@ -289,7 +289,7 @@ Do not add Windows build support as part of routine work. The script must not at
 5. [x] Implement tunnel inventory and systemd management, including safe config editing and backed-up deletion.
 6. [ ] Implement user-facing update rollback and service-restart guidance.
 7. [x] Add CI checks for formatting, tests, and Linux release builds.
-8. [x] Publish tagged Jafar Tunnel releases and binary assets (through v0.6.0 published; continue for each release).
+8. [x] Publish tagged Jafar Tunnel releases and versioned Linux archives (through v0.6.1; continue for each release).
 
 Do not mark a feature complete until code and tests exist.
 
@@ -312,8 +312,9 @@ Implemented in this repository:
 - System-wide upstream repository setting at `/opt/jafar-tunnel/repository`; alternate repositories are validated before saving.
 - Update menu browsing does not require root, while changing the system-wide repository or installing requires root.
 - CI formatting check, tests, and release build all pass on the current main branch.
-- Versioned release build script writes Linux x86_64/aarch64 binaries and SHA-256 files to `release/v<version>/`, and a source-only snapshot to `versions/v<version>/source/`. Git metadata, build output, and release binaries are excluded from source snapshots. Existing version snapshots are not overwritten.
-- GitHub tag workflow checks the tag against `Cargo.toml`, runs formatting/tests/release build, and publishes a Linux x86_64 binary plus checksum.
+- Versioned release build script writes Linux x86_64 `.tar.gz` packages and SHA-256 files to `release/v<version>/`, and a source-only snapshot to `versions/v<version>/source/`. Git metadata, build output, and release binaries are excluded from source snapshots. Existing version snapshots are not overwritten.
+- GitHub tag workflow checks the tag against `Cargo.toml`, runs formatting/tests/release build, and publishes a Linux x86_64 archive plus checksum.
+- Quick Install fetches and verifies the latest release archive, then installs the manager to `/usr/local/bin/jafar-tunnel` without replacing the Backhaul core at `/opt/jafar-tunnel/bin/jafar-tunnel`.
 - Manage Tunnels discovers valid managed TOML files, shows role and systemd load/active/enabled states, and supports start/stop/restart/enable/disable plus the latest 50 journal entries.
 - Manage Tunnels supports root-only config editing through `SUDO_EDITOR`, `VISUAL`, or `EDITOR` (falling back to `vi`), validates TOML role/required fields/transports, backs up before atomic replacement, restarts active services, and restores the old config if restart fails.
 - Manage Tunnels requires typing the exact tunnel name to delete; it backs up config and managed unit under `/opt/jafar-tunnel/data/tunnels/<name>/backups/`, disables/stops the selected unit, removes only its config/unit, and reloads systemd.

@@ -56,9 +56,19 @@ When invoked through the command above, the resulting executable is saved as `./
 
 The script does not use `sudo` and does not install OS packages. Run it as your normal user. It requires `curl` or `wget` to download source/toolchain components if needed.
 
+## Quick Install (Linux x86_64)
+
+Install the latest Jafar Tunnel manager with one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AliJafari-tech/JFR-Tunnel/main/quick-install.sh | sudo bash
+```
+
+The installer downloads the latest versioned `.tar.gz` from GitHub Releases, verifies its SHA-256 checksum, and installs the manager as `/usr/local/bin/jafar-tunnel`. Run it with `sudo jafar-tunnel`. The Backhaul tunnel core is a separate executable; install it from the manager's **Update** menu. Existing manager binaries are backed up as `/usr/local/bin/jafar-tunnel.previous`.
+
 ## Versioned release builds
 
-The [GitHub Releases page](https://github.com/AliJafari-tech/JFR-Tunnel/releases) contains each version's notes, Linux binary, and checksum. The application version is stored in `Cargo.toml`. Run `./release.sh` on Linux to check formatting, run all tests, build the optimized Jafar Tunnel binary, and place the versioned executable plus its SHA-256 file under `release/v<version>/`. It also snapshots that version's source under `versions/v<version>/source/`, excluding Git metadata, build output, and release binaries. Existing source snapshots are not overwritten; increment the Cargo version for each new release. Source snapshots through v0.6.0 are included. Push a matching tag such as `v0.6.0` to run the GitHub release workflow, which publishes the Linux x86_64 binary and checksum as release assets.
+The [GitHub Releases page](https://github.com/AliJafari-tech/JFR-Tunnel/releases) contains each version's notes, `.tar.gz` package, and checksum. The application version is stored in `Cargo.toml`. Run `./release.sh` on Linux to check formatting, run all tests, build the optimized Jafar Tunnel manager, and place its versioned archive plus SHA-256 file under `release/v<version>/`. Each archive contains the manager executable, a version file, and brief install instructions. The script also snapshots that version's source under `versions/v<version>/source/`, excluding Git metadata, build output, and release binaries. Existing source snapshots are not overwritten; increment the Cargo version for each new release. Source snapshots through v0.6.1 are included. Push a matching tag such as `v0.6.1` to run the GitHub release workflow, which publishes the Linux x86_64 archive and checksum.
 
 Windows is explicitly reported as **in development**; this project is currently focused on Linux.
 
@@ -104,6 +114,7 @@ Root is not required just to open the menu. Tunnel creation and other system-wid
 - [x] Architecture and handoff documentation
 - [x] CI workflow for formatting, tests, and release build
 - [x] Linux Quick Build script with remote `curl | bash` support
+- [x] Linux x86_64 Quick Install script with verified versioned release archives
 - [x] GitHub Release listing, version selection, Linux architecture matching, SHA-256/ELF validation, and atomic shared-binary installation
 - [x] Create Iran / Create Kharej navigation: Direct vs Reverse and reverse network layers
 - [x] Backhaul Layer 4 wizard and TOML generation for the seven supported transports
@@ -116,4 +127,4 @@ Root is not required just to open the menu. Tunnel creation and other system-wid
 - [ ] User-facing manual rollback from the previous-binary backup
 - [x] Versioned Linux release build directory and GitHub tag release workflow
 
-Create Iran and Create Kharej currently use Backhaul Reverse Layer 4. Direct mode and non-Backhaul reverse tunnel engines remain in development. Manage Tunnels discovers managed TOML configs, displays service status, supports service controls and recent logs, validates config edits and keeps backups, and deletes selected tunnels only after exact-name confirmation. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved. The current application version is 0.6.0.
+Create Iran and Create Kharej currently use Backhaul Reverse Layer 4. Direct mode and non-Backhaul reverse tunnel engines remain in development. Manage Tunnels discovers managed TOML configs, displays service status, supports service controls and recent logs, validates config edits and keeps backups, and deletes selected tunnels only after exact-name confirmation. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved. The current application version is 0.6.1.
