@@ -226,7 +226,7 @@ Implemented operations:
 - Start, stop, and restart one tunnel.
 - Enable/disable a tunnel at boot.
 - View logs for one tunnel.
-- Edit a TOML file through `SUDO_EDITOR`, `VISUAL`, or `EDITOR` (falling back to `vi`), validate its TOML/schema essentials, create a private backup, atomically save, and restart an active service. Restore the old config if restart fails.
+- Edit Backhaul settings through a numbered terminal menu generated from the selected TOML, validate its TOML/schema essentials, create a private backup, atomically save, and restart an active service. Mask the shared token and include the server's optional forwarded ports. Restore the old config if restart fails.
 - Delete a tunnel after typing its exact name. Keep config/unit backups under `/opt/jafar-tunnel/data/tunnels/<name>/backups/`, stop and disable only its service, remove its managed config and unit, then reload systemd.
 
 Deleting a tunnel must never remove the shared Jafar Tunnel core binary. All operations must be scoped to the selected tunnel.
@@ -289,7 +289,7 @@ Do not add Windows build support as part of routine work. The script must not at
 5. [x] Implement tunnel inventory and systemd management, including safe config editing and backed-up deletion.
 6. [ ] Implement user-facing update rollback and service-restart guidance.
 7. [x] Add CI checks for formatting, tests, and Linux release builds.
-8. [x] Publish tagged Jafar Tunnel releases and versioned Linux archives (through v0.6.4; continue for each release).
+8. [x] Publish tagged Jafar Tunnel releases and versioned Linux archives (through v0.6.5; continue for each release).
 
 Do not mark a feature complete until code and tests exist.
 
@@ -316,7 +316,7 @@ Implemented in this repository:
 - GitHub tag workflow checks the tag against `Cargo.toml`, runs formatting/tests/release build, and publishes a Linux x86_64 archive plus checksum.
 - Quick Install fetches and verifies the latest release archive, then installs the manager to `/usr/local/bin/jafar-tunnel` without replacing the Backhaul core at `/opt/jafar-tunnel/bin/jafar-tunnel`.
 - Manage Tunnels discovers valid managed TOML files, shows role and systemd load/active/enabled states, and supports start/stop/restart/enable/disable plus the latest 50 journal entries.
-- Manage Tunnels supports root-only config editing through `SUDO_EDITOR`, `VISUAL`, or `EDITOR` (falling back to `vi`), validates TOML role/required fields/transports, backs up before atomic replacement, restarts active services, and restores the old config if restart fails.
+- Manage Tunnels provides a root-only numbered settings editor using the fields already present in each Backhaul TOML, plus optional server forwarding ports. It masks the shared token, keeps unknown fields, validates before saving, backs up before atomic replacement, restarts active services, and restores the old config if restart fails. It does not launch an external editor.
 - Manage Tunnels requires typing the exact tunnel name to delete; it backs up config and managed unit under `/opt/jafar-tunnel/data/tunnels/<name>/backups/`, disables/stops the selected unit, removes only its config/unit, and reloads systemd.
 
 Not yet implemented:

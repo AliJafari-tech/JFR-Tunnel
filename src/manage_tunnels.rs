@@ -1,10 +1,9 @@
 use anyhow::{bail, Context, Result};
 use std::{
-    env, fs,
+    fs,
     io::Write,
     os::unix::fs::{OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
-    process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
 use tempfile::NamedTempFile;
@@ -86,7 +85,7 @@ fn manage_one(tunnel: &Tunnel) -> Result<()> {
         ui::menu_item(4, "Enable", "start automatically at boot");
         ui::menu_item(5, "Disable", "do not start automatically at boot");
         ui::menu_item(6, "View logs", "show the latest 50 journal entries");
-        ui::menu_item(7, "Edit config", "edit and validate this tunnel's TOML");
+        ui::menu_item(7, "Edit settings", "edit this tunnel in a numbered menu");
         ui::menu_item(8, "Delete tunnel", "disable service and archive its files");
         ui::draw_menu_footer();
 
@@ -144,32 +143,11 @@ fn manage_one(tunnel: &Tunnel) -> Result<()> {
 
 fn edit_tunnel(tunnel: &Tunnel) -> Result<()> {
     require_root()?;
-    let editor = env::var("SUDO_EDITOR")
-        .or_else(|_| env::var("VISUAL"))
-        .or_else(|_| env::var("EDITOR"))
-        .unwrap_or_else(|_| "vi".to_owned());
-    let mut parts = editor.split_whitespace();
-    let executable = parts.next().context("Editor command is empty")?;
-    let mut draft = NamedTempFile::new_in(&crate::config::CONFIG_DIR)?;
-    draft.write_all(&fs::read(&tunnel.config_path)?)?;
-    draft
-        .as_file()
-        .set_permissions(fs::Permissions::from_mode(0o600))?;
-    draft.as_file().sync_all()?;
-
-    let status = Command::new(executable)
-        .args(parts)
-        .arg(draft.path())
-        .status()
-        .with_context(|| format!("Could not run editor {executable}"))?;
-    if !status.success() {
-        bail!("Editor exited with {status}");
-    }
-
-    if !fs::symlink_metadata(draft.path())?.file_type().is_file() {
-        bail!("Editor replaced the draft with a non-regular file");
-    }
-    let contents = fs::read_to_string(draft.path()).context("Edited config is not valid UTF-8")?;
+    let original = fs::read_to_string(&tunnel.config_path)?;
+    let Some(contents) = edit_config_menu(tunnel, &original)? else {
+        ui::warning("Config edit cancelled; the existing file was not changed.");
+        return Ok(());
+    };
     let summary = tunnels::validate_config(&contents)?;
     if summary.role != tunnel.role {
         bail!("Tunnel role cannot be changed while editing a managed tunnel");
@@ -218,6 +196,229 @@ fn edit_tunnel(tunnel: &Tunnel) -> Result<()> {
     }
     ui::info(&format!("Backup: {}", backup.display()));
     Ok(())
+}
+
+fn edit_config_menu(tunnel: &Tunnel, original: &str) -> Result<Option<String>> {
+    let mut config: toml::Value = original.parse().context("Invalid TOML syntax")?;
+    let section_name = match tunnel.role {
+        tunnels::TunnelRole::Server => "server",
+        tunnels::TunnelRole::Client => "client",
+    };
+    let table = config
+        .get_mut(section_name)
+        .and_then(toml::Value::as_table_mut)
+        .context("Tunnel config has no matching role section")?;
+    let mut changed = false;
+
+    loop {
+        ui::clear_screen();
+        ui::draw_header();
+        ui::draw_section(&format!("EDIT / {} / SETTINGS", tunnel.name));
+        let keys = config_keys(table, tunnel.role);
+        for (index, key) in keys.iter().enumerate() {
+            let value = table
+                .get(key)
+                .cloned()
+                .unwrap_or_else(|| toml::Value::Array(Vec::new()));
+            ui::menu_item(
+                index + 1,
+                config_field_label(key),
+                &display_config_value(key, &value),
+            );
+        }
+        ui::draw_menu_footer();
+        let Some(choice) = ui::prompt_choice_with_back(keys.len())? else {
+            return Ok(None);
+        };
+        if choice == 0 {
+            if !changed {
+                return Ok(None);
+            }
+            break;
+        }
+        let Some(key) = keys.get(choice - 1) else {
+            continue;
+        };
+        if update_config_field(table, key)? {
+            changed = true;
+        }
+    }
+
+    let contents = toml::to_string_pretty(&config).context("Could not format edited TOML")?;
+    Ok(Some(contents))
+}
+
+fn config_keys(table: &toml::Table, role: tunnels::TunnelRole) -> Vec<String> {
+    let preferred: &[&str] = match role {
+        tunnels::TunnelRole::Server => &[
+            "bind_addr",
+            "transport",
+            "token",
+            "heartbeat",
+            "channel_size",
+            "keepalive_period",
+            "nodelay",
+            "mux_con",
+            "ports",
+            "tls_cert",
+            "tls_key",
+        ],
+        tunnels::TunnelRole::Client => &[
+            "remote_addr",
+            "transport",
+            "token",
+            "connection_pool",
+            "aggressive_pool",
+            "retry_interval",
+            "keepalive_period",
+            "nodelay",
+            "dial_timeout",
+        ],
+    };
+    let mut keys: Vec<String> = preferred
+        .iter()
+        .filter(|key| *key == &"ports" || table.contains_key(**key))
+        .map(|key| (*key).to_owned())
+        .collect();
+    let mut additional: Vec<String> = table
+        .keys()
+        .filter(|key| !preferred.contains(&key.as_str()))
+        .cloned()
+        .collect();
+    additional.sort();
+    keys.extend(additional);
+    keys
+}
+
+fn config_field_label(key: &str) -> &str {
+    match key {
+        "bind_addr" => "Listen address",
+        "remote_addr" => "Iran server address",
+        "transport" => "Transport",
+        "token" => "Secret token",
+        "heartbeat" => "Heartbeat",
+        "channel_size" => "Channel size",
+        "keepalive_period" => "Keepalive period",
+        "nodelay" => "TCP no delay",
+        "mux_con" => "Mux connections",
+        "ports" => "Forwarded ports",
+        "tls_cert" => "TLS certificate",
+        "tls_key" => "TLS private key",
+        "connection_pool" => "Connection pool",
+        "aggressive_pool" => "Aggressive pool",
+        "retry_interval" => "Retry interval",
+        "dial_timeout" => "Dial timeout",
+        other => other,
+    }
+}
+
+fn display_config_value(key: &str, value: &toml::Value) -> String {
+    if key == "token" {
+        return if value.as_str().is_some_and(|token| !token.is_empty()) {
+            "[set; hidden]".to_owned()
+        } else {
+            "[not set]".to_owned()
+        };
+    }
+    let text = match value {
+        toml::Value::String(value) => value.clone(),
+        toml::Value::Array(values) => values
+            .iter()
+            .filter_map(toml::Value::as_str)
+            .collect::<Vec<_>>()
+            .join(", "),
+        _ => value.to_string(),
+    };
+    if text.chars().count() > 42 {
+        format!("{}…", text.chars().take(41).collect::<String>())
+    } else {
+        text
+    }
+}
+
+fn update_config_field(table: &mut toml::Table, key: &str) -> Result<bool> {
+    let old_value = table
+        .get(key)
+        .cloned()
+        .unwrap_or_else(|| toml::Value::Array(Vec::new()));
+    println!("Current value: {}", display_config_value(key, &old_value));
+    let prompt = if key == "ports" {
+        "New comma-separated ports (Enter clears, 0 cancels): "
+    } else if key == "token" {
+        "New secret token (Enter keeps current, 0 cancels): "
+    } else {
+        "New value (Enter keeps current, 0 cancels): "
+    };
+    let Some(input) = ui::prompt_line(prompt)? else {
+        return Ok(false);
+    };
+    if input.is_empty() {
+        if key == "ports" && table.contains_key(key) {
+            table.remove(key);
+            return Ok(true);
+        }
+        return Ok(false);
+    }
+    if input == "0" {
+        return Ok(false);
+    }
+
+    let value = if key == "ports" {
+        let ports: Vec<toml::Value> = input
+            .split(',')
+            .map(str::trim)
+            .filter(|port| !port.is_empty())
+            .map(|port| toml::Value::String(port.to_owned()))
+            .collect();
+        if ports.iter().any(|port| {
+            port.as_str().is_none_or(|value| {
+                !value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b".:=[]-".contains(&byte))
+                    || !value.bytes().any(|byte| byte.is_ascii_digit())
+            })
+        }) {
+            ui::error("Forwarded ports contain an unsupported character or no port number.");
+            ui::wait_for_enter()?;
+            return Ok(false);
+        }
+        toml::Value::Array(ports)
+    } else {
+        match old_value {
+            toml::Value::String(_) => toml::Value::String(input),
+            toml::Value::Integer(_) => match input.parse::<i64>() {
+                Ok(value) => toml::Value::Integer(value),
+                Err(_) => {
+                    ui::error("Enter a whole number.");
+                    ui::wait_for_enter()?;
+                    return Ok(false);
+                }
+            },
+            toml::Value::Float(_) => match input.parse::<f64>() {
+                Ok(value) => toml::Value::Float(value),
+                Err(_) => {
+                    ui::error("Enter a valid number.");
+                    ui::wait_for_enter()?;
+                    return Ok(false);
+                }
+            },
+            toml::Value::Boolean(_) => match input.parse::<bool>() {
+                Ok(value) => toml::Value::Boolean(value),
+                Err(_) => {
+                    ui::error("Enter true or false.");
+                    ui::wait_for_enter()?;
+                    return Ok(false);
+                }
+            },
+            _ => {
+                ui::error("This configuration value cannot be edited in the numbered menu.");
+                ui::wait_for_enter()?;
+                return Ok(false);
+            }
+        }
+    };
+    table.insert(key.to_owned(), value);
+    Ok(true)
 }
 
 fn delete_tunnel(tunnel: &Tunnel) -> Result<()> {
@@ -398,4 +599,51 @@ fn draw_status(status: &UnitStatus) {
     ui::draw_info_row("Load state", &status.load);
     ui::draw_info_row("Active state", &status.active);
     ui::draw_info_row("Enabled", &status.enabled);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{config_field_label, config_keys, display_config_value};
+    use crate::tunnels::TunnelRole;
+
+    #[test]
+    fn server_editor_lists_existing_fields_and_optional_forwarded_ports() {
+        let config: toml::Value =
+            "[server]\nbind_addr='[::]:31460'\ntransport='tcp'\ntoken='secret'\nheartbeat=40"
+                .parse()
+                .unwrap();
+        let table = config["server"].as_table().unwrap();
+
+        assert_eq!(
+            config_keys(table, TunnelRole::Server),
+            ["bind_addr", "transport", "token", "heartbeat", "ports"]
+        );
+        assert_eq!(config_field_label("ports"), "Forwarded ports");
+    }
+
+    #[test]
+    fn client_editor_lists_backhaul_fields_and_preserves_unknown_fields() {
+        let config: toml::Value = "[client]\nremote_addr='iran.example:31460'\ntransport='tcp'\ntoken='secret'\nconnection_pool=8\ncustom_flag=true".parse().unwrap();
+        let table = config["client"].as_table().unwrap();
+
+        assert_eq!(
+            config_keys(table, TunnelRole::Client),
+            [
+                "remote_addr",
+                "transport",
+                "token",
+                "connection_pool",
+                "custom_flag"
+            ]
+        );
+    }
+
+    #[test]
+    fn editor_hides_authentication_token_in_settings_list() {
+        let token = toml::Value::String("do-not-display-this".into());
+        let display = display_config_value("token", &token);
+
+        assert_eq!(display, "[set; hidden]");
+        assert!(!display.contains("do-not-display-this"));
+    }
 }

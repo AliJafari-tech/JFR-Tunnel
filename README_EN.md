@@ -72,7 +72,7 @@ The installer downloads the latest versioned `.tar.gz` from GitHub Releases, ver
 
 ## Versioned release builds
 
-The [GitHub Releases page](https://github.com/AliJafari-tech/JFR-Tunnel/releases) contains each version's notes, `.tar.gz` package, and checksum. The application version is stored in `Cargo.toml`. Run `./release.sh` on Linux to check formatting, run all tests, build the optimized Jafar Tunnel manager, and place its versioned archive plus SHA-256 file under `release/v<version>/`. Each archive contains the manager executable, a version file, and brief install instructions. The script also snapshots that version's source under `versions/v<version>/source/`, excluding Git metadata, build output, and release binaries. Existing source snapshots are not overwritten; increment the Cargo version for each new release. Source snapshots through v0.6.4 are included. Push a matching tag such as `v0.6.4` to run the GitHub release workflow, which publishes the Linux x86_64 archive and checksum.
+The [GitHub Releases page](https://github.com/AliJafari-tech/JFR-Tunnel/releases) contains each version's notes, `.tar.gz` package, and checksum. The application version is stored in `Cargo.toml`. Run `./release.sh` on Linux to check formatting, run all tests, build the optimized Jafar Tunnel manager, and place its versioned archive plus SHA-256 file under `release/v<version>/`. Each archive contains the manager executable, a version file, and brief install instructions. The script also snapshots that version's source under `versions/v<version>/source/`, excluding Git metadata, build output, and release binaries. Existing source snapshots are not overwritten; increment the Cargo version for each new release. Source snapshots through v0.6.5 are included. Push a matching tag such as `v0.6.5` to run the GitHub release workflow, which publishes the Linux x86_64 archive and checksum.
 
 Windows is explicitly reported as **in development**; this project is currently focused on Linux.
 
@@ -125,10 +125,10 @@ Root is not required just to open the menu. Tunnel creation and other system-wid
 - [x] Independent systemd unit creation and enable/start for confirmed Backhaul tunnels
 - [ ] Direct tunnel implementation and non-Backhaul reverse tunnel engines
 - [x] Tunnel listing, role/status display, logs, and service start/stop/restart/enable/disable
-- [x] Validated config editing with backup and rollback on failed restart
+- [x] Numbered, in-terminal config editing with validation, backup, and rollback on failed restart
 - [x] Explicitly confirmed tunnel deletion with config/unit backups
 - [x] Safe shared-binary replacement with previous-binary backup and version-metadata rollback
 - [ ] User-facing manual rollback from the previous-binary backup
 - [x] Versioned Linux release build directory and GitHub tag release workflow
 
-Create Iran and Create Kharej currently use Backhaul Reverse Layer 4. Direct mode and non-Backhaul reverse tunnel engines remain in development. Manage Tunnels discovers managed TOML configs, displays service status, supports service controls and recent logs, validates config edits and keeps backups, and deletes selected tunnels only after exact-name confirmation. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved. The current application version is 0.6.4.
+Create Iran and Create Kharej currently use Backhaul Reverse Layer 4. Direct mode and non-Backhaul reverse tunnel engines remain in development. Manage Tunnels discovers managed TOML configs, displays service status, supports service controls and recent logs, edits existing Backhaul settings through a numbered terminal menu without launching an external editor, validates changes, keeps backups, and deletes selected tunnels only after exact-name confirmation. The Update entry displays Installed, Repository, and Latest on GitHub, with Update now, Change repository, and 0 to go back. Repository changes are validated against the public GitHub Releases API before being saved. The current application version is 0.6.5.
