@@ -319,7 +319,9 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
     if let Some(link) = &import_link {
         ui::draw_section("SETUP KHAREJ IMPORT LINK — SELECT AND COPY");
         ui::draw_bounded_text(link);
-        ui::info("The link is one logical line; terminal wrapping does not change its content.");
+        ui::info(
+            "Copy the link text inside the frame. For a wrapped paste, finish with an empty Enter.",
+        );
         ui::warning("This link contains the shared token. Keep it private.");
     }
     ui::wait_for_enter()?;
@@ -496,20 +498,60 @@ fn prompt_import_link() -> Result<Option<ImportLink>> {
         "Manual setup",
         "press Enter to configure this Kharej tunnel by hand",
     );
-    ui::info("Paste a link, or press Enter without typing to choose manual setup.");
     loop {
-        let Some(input) = ui::prompt_line("Iran setup link (Enter for manual setup): ")? else {
+        let Some(input) =
+            ui::prompt_line("Paste Iran setup link, or press Enter for manual setup: ")?
+        else {
             return Ok(None);
         };
-        if input.is_empty() {
+        if input.is_empty() || input == "2" {
             return Ok(None);
         }
-        let input = input.split_whitespace().collect::<String>();
+        let input = if input == "1" {
+            let Some(pasted) = ui::prompt_line("Paste Iran setup link: ")? else {
+                return Ok(None);
+            };
+            pasted
+        } else {
+            input
+        };
+        if input.is_empty() {
+            ui::error("No setup link was pasted. Try again, or press Enter for manual setup.");
+            continue;
+        }
+        let input = compact_import_link(&input);
         match decode_import_link(&input) {
             Ok(link) => return Ok(Some(link)),
-            Err(error) => ui::error(&format!("Invalid Jafar Tunnel link: {error:#}")),
+            Err(_) => {
+                let mut wrapped_input = input;
+                loop {
+                    let Some(line) = ui::prompt_line(
+                        "Paste next link line; empty Enter finishes the wrapped link: ",
+                    )?
+                    else {
+                        break;
+                    };
+                    if line.is_empty() {
+                        break;
+                    }
+                    wrapped_input.push_str(&compact_import_link(&line));
+                }
+                match decode_import_link(&wrapped_input) {
+                    Ok(link) => return Ok(Some(link)),
+                    Err(error) => ui::error(&format!("Invalid Jafar Tunnel link: {error:#}")),
+                }
+            }
         }
     }
+}
+
+fn compact_import_link(value: &str) -> String {
+    value
+        .chars()
+        .filter(|character| {
+            !character.is_whitespace() && !matches!(character, '┌' | '┐' | '└' | '┘' | '─' | '│')
+        })
+        .collect()
 }
 
 fn encode_import_link(link: &ImportLink) -> Result<String> {
@@ -938,9 +980,9 @@ fn write_new(path: &Path, contents: &[u8], mode: u32) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{
-        create_client_bundle, decode_import_link, encode_import_link, first_available_port,
-        host_port, normalize_host_port, parse_public_ipv4, quote, render_config, valid_port_rule,
-        ImportLink, Preset,
+        compact_import_link, create_client_bundle, decode_import_link, encode_import_link,
+        first_available_port, host_port, normalize_host_port, parse_public_ipv4, quote,
+        render_config, valid_port_rule, ImportLink, Preset,
     };
     use flate2::read::GzDecoder;
     use std::{
@@ -1031,6 +1073,33 @@ mod tests {
         );
         assert!(decode_import_link("jfr-tunnel://not-valid!").is_err());
         assert!(decode_import_link("https://example.com").is_err());
+    }
+
+    #[test]
+    fn setup_link_copy_from_wrapped_frame_removes_only_frame_and_whitespace() {
+        let link = ImportLink {
+            version: 1,
+            name: "iran-edge".into(),
+            remote_addr: "203.0.113.10:31460".into(),
+            transport: "tcp".into(),
+            token: "private-token".into(),
+            preset: "fast".into(),
+        };
+        let encoded = encode_import_link(&link).unwrap();
+        let split = encoded.len() / 2;
+        let pasted = format!(
+            "┌──────┐\n│ {} │\n│ {} │\n└──────┘",
+            &encoded[..split],
+            &encoded[split..]
+        );
+
+        assert_eq!(compact_import_link(&pasted), encoded);
+        assert_eq!(
+            decode_import_link(&compact_import_link(&pasted))
+                .unwrap()
+                .name,
+            "iran-edge"
+        );
     }
 
     #[test]

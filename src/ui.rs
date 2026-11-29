@@ -20,6 +20,10 @@ fn terminal_width() -> usize {
         .min(120)
 }
 
+pub fn bounded_content_width() -> usize {
+    terminal_width().saturating_sub(4).max(20)
+}
+
 fn terminal_enabled() -> bool {
     io::stdout().is_terminal()
 }
@@ -103,9 +107,25 @@ pub fn draw_section(title: &str) {
 
 pub fn draw_bounded_text(text: &str) {
     let width = terminal_width();
-    println!("{}", paint(&"━".repeat(width), GRAY));
-    println!(" {}", paint(text, WHITE_BOLD));
-    println!("{}", paint(&"━".repeat(width), GRAY));
+    let content_width = bounded_content_width();
+    println!(
+        "{}",
+        paint(&format!("┌{}┐", "─".repeat(width.saturating_sub(2))), GRAY)
+    );
+    for chunk in text.as_bytes().chunks(content_width) {
+        let line = std::str::from_utf8(chunk).unwrap_or_default();
+        println!(
+            "{} {}{} {}",
+            paint("│", GRAY),
+            line,
+            " ".repeat(content_width - line.len()),
+            paint("│", GRAY)
+        );
+    }
+    println!(
+        "{}",
+        paint(&format!("└{}┘", "─".repeat(width.saturating_sub(2))), GRAY)
+    );
 }
 
 pub fn draw_info_row(label: &str, value: &str) {
