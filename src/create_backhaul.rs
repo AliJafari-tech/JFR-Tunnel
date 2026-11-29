@@ -317,8 +317,9 @@ pub fn run(side: TunnelSide, transport: BackhaulTransport) -> Result<()> {
         );
     }
     if let Some(link) = &import_link {
-        ui::draw_section("SETUP KHAREJ IMPORT LINK — COPY THIS LINE");
-        println!("{link}");
+        ui::draw_section("SETUP KHAREJ IMPORT LINK — SELECT AND COPY");
+        ui::draw_bounded_text(link);
+        ui::info("The link is one logical line; terminal wrapping does not change its content.");
         ui::warning("This link contains the shared token. Keep it private.");
     }
     ui::wait_for_enter()?;
@@ -489,14 +490,21 @@ fn parse_public_ipv4(value: &str) -> Option<Ipv4Addr> {
 
 fn prompt_import_link() -> Result<Option<ImportLink>> {
     ui::draw_section("SETUP KHAREJ");
-    ui::info("Paste the jfr-tunnel:// link from Iran, or press Enter for manual setup.");
+    ui::menu_item(1, "Import from Iran", "paste the jfr-tunnel:// setup link");
+    ui::menu_item(
+        2,
+        "Manual setup",
+        "press Enter to configure this Kharej tunnel by hand",
+    );
+    ui::info("Paste a link, or press Enter without typing to choose manual setup.");
     loop {
-        let Some(input) = ui::prompt_line("Iran setup link: ")? else {
+        let Some(input) = ui::prompt_line("Iran setup link (Enter for manual setup): ")? else {
             return Ok(None);
         };
         if input.is_empty() {
             return Ok(None);
         }
+        let input = input.split_whitespace().collect::<String>();
         match decode_import_link(&input) {
             Ok(link) => return Ok(Some(link)),
             Err(error) => ui::error(&format!("Invalid Jafar Tunnel link: {error:#}")),

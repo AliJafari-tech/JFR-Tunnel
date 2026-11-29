@@ -11,6 +11,15 @@ const YELLOW: &str = "\x1b[33m";
 const RESET: &str = "\x1b[0m";
 const RULE_WIDTH: usize = 64;
 
+fn terminal_width() -> usize {
+    std::env::var("COLUMNS")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|width| *width >= 24)
+        .unwrap_or(RULE_WIDTH)
+        .min(120)
+}
+
 fn terminal_enabled() -> bool {
     io::stdout().is_terminal()
 }
@@ -90,6 +99,13 @@ pub fn draw_section(title: &str) {
     println!("{}", paint(title, RED));
     draw_rule();
     println!();
+}
+
+pub fn draw_bounded_text(text: &str) {
+    let width = terminal_width();
+    println!("{}", paint(&"━".repeat(width), GRAY));
+    println!(" {}", paint(text, WHITE_BOLD));
+    println!("{}", paint(&"━".repeat(width), GRAY));
 }
 
 pub fn draw_info_row(label: &str, value: &str) {
