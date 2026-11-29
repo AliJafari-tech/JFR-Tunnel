@@ -58,7 +58,7 @@ The script does not use `sudo` and does not install OS packages. Run it as your 
 
 ## Versioned release builds
 
-The application version is stored in `Cargo.toml`. Run `./release.sh` on Linux to check formatting, run all tests, build the optimized Jafar Tunnel binary, and place the versioned executable plus its SHA-256 file under `release/v<version>/`. It also snapshots that version's source under `versions/v<version>/source/`, excluding Git metadata, build output, and release binaries. Existing source snapshots are not overwritten; increment the Cargo version for each new release. Source snapshots through v0.5.9 are included. Push a matching tag such as `v0.6.0` to run the GitHub release workflow, which publishes the Linux x86_64 binary and checksum as release assets.
+The [GitHub Releases page](https://github.com/AliJafari-tech/JFR-Tunnel/releases) contains each version's notes, Linux binary, and checksum. The application version is stored in `Cargo.toml`. Run `./release.sh` on Linux to check formatting, run all tests, build the optimized Jafar Tunnel binary, and place the versioned executable plus its SHA-256 file under `release/v<version>/`. It also snapshots that version's source under `versions/v<version>/source/`, excluding Git metadata, build output, and release binaries. Existing source snapshots are not overwritten; increment the Cargo version for each new release. Source snapshots through v0.6.0 are included. Push a matching tag such as `v0.6.0` to run the GitHub release workflow, which publishes the Linux x86_64 binary and checksum as release assets.
 
 Windows is explicitly reported as **in development**; this project is currently focused on Linux.
 
